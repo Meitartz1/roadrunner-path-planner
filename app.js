@@ -4,11 +4,12 @@ const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=
 const COL=['#ff7a3d','#4cc3ff','#ffd84a','#ff86d0','#a9e34b','#c3a6ff'],col=i=>COL[i%COL.length],KEY='biobuzz-planner-v2';
 const MODES={stop:'עצור והפעל',time:'אחרי זמן (שניות)',disp:"אחרי מרחק (אינץ')"};
 const TOOLS={sel:'בחירה וגרירה',add:'הוסף נקודה',pen:'ציור חופשי'};
-let shown='',S,sim,ui={tab:'path',tool:'add',kind:'splineToConstantHeading',view:'full',br:'A',t:0,i:-1,snap:true},past=[],future=[],T=0,playing=0,stroke=null,drag=null;
+const FKEY='biobuzz-files';let files={};try{files=JSON.parse(localStorage.getItem(FKEY))||{}}catch{}
+let result='',shown='',S,sim,ui={tab:'path',tool:'add',kind:'splineToConstantHeading',view:'main',br:'A',t:0,i:-1,snap:true},past=[],future=[],T=0,playing=0,stroke=null,drag=null;
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
 const okAct=(o,a)=>ACTS[a.act]||o.custom.some(c=>c.id==a.act);
 const valid=o=>{try{if(o?.v!=2||!o.start||!o.robot||!o.est||!o.opts||!Array.isArray(o.custom)||!o.trajs?.length||o.trajs[0].br)return false;
- return o.trajs.every(t=>['','A','B'].includes(t.br||'')&&(t.after||[]).every(a=>okAct(o,a))&&t.steps.every(s=>s.type=='act'?okAct(o,s)&&MODES[s.mode]:['wait','turn','turnTo','tangent','reversed'].includes(s.type)||s.type=='move'&&KINDS[s.kind]))&&o.custom.every(c=>typeof c.code=='string')&&(simulate(o),gen(o,'full'),true)}catch{return false}};
+ return o.trajs.every(t=>['','A','B'].includes(t.br||'')&&(t.after||[]).every(a=>okAct(o,a))&&t.steps.every(s=>s.type=='act'?okAct(o,s)&&MODES[s.mode]:['wait','turn','turnTo','tangent','reversed'].includes(s.type)||s.type=='move'&&KINDS[s.kind]))&&o.custom.every(c=>typeof c.code=='string')&&(simulate(o),gen(o),true)}catch{return false}};
 const uid=()=>'i'+Math.random().toString(36).slice(2,9);
 const cur=()=>JSON.stringify(S);
 let saved;
@@ -101,14 +102,22 @@ const sysTab=()=>{const g={};Object.values(ACTS).forEach(a=>(g[a[1]]??=[]).push(
  <h2 style="font-size:17px;margin:18px 0 8px">פעולות נוספות</h2><p class="note">מערכת חדשה ב-<bdi>Robot</bdi>? הוסף כאן את הקריאה ל-Action שלה.</p>${S.custom.map((c,i)=>`<div class="sys"><div class="g"><label>שם<input id="f-custom-${i}-name" data-k="custom.${i}.name" value="${esc(c.name)}"></label>${F(`custom.${i}.time`,'משך (שניות)',c.time,.1)}<div class="w">${X(`custom.${i}.code`,'קוד Java',c.code)}</div></div><button style="margin-top:8px" data-a="delcus" data-v="${i}">מחק</button></div>`).join('')}<button class="pri" style="width:100%" data-a="newcus">+ פעולה</button>`};
 const robTab=()=>`<div class="g">${F('robot.l',"אורך (אינץ')",S.robot.l,.5)}${F('robot.w',"רוחב (אינץ')",S.robot.w,.5)}${F('robot.vel','maxWheelVel',S.robot.vel)}${F('robot.acc','maxProfileAccel',S.robot.acc)}${F('robot.dec','minProfileAccel (חיובי)',S.robot.dec)}${F('robot.av','maxAngVel°',S.robot.av,5)}${F('robot.aa','maxAngAccel°',S.robot.aa,5)}${F('robot.track',"trackWidth (אינץ')",S.robot.track,.5)}${F('robot.lat','מקדם תנועה צידית',S.robot.lat,.05)}</div>
 <p class="note">הערכים כאן כבר מהקוד שלכם. הם משפיעים על הזמנים בסימולציה בלבד. המידות 18 על 18 זמניות גם בקוד שלכם: מדוד כולל פגושים. trackWidth הוא inPerTick × trackWidthTicks, והמקדם הוא inPerTick / lateralInPerTick.</p>
-<div class="g">${X('opts.cls','שם המחלקה',S.opts.cls)}<label>שם ב-Driver Station<input id="f-opts-title" data-k="opts.title" value="${esc(S.opts.title)}"></label></div>
 <h2 style="font-size:17px;margin:18px 0 8px">גיבוי ושיתוף</h2><textarea id="json" aria-label="נתוני הפרויקט">${esc(cur())}</textarea><div class="row" style="margin-top:8px"><button data-a="copyjson">העתק</button><button data-a="import">טען מהטקסט</button><span id="jmsg" class="note"></span></div>`;
 function panel(){const f=document.activeElement?.id,y=$('side').scrollTop;$('tabs').innerHTML=Object.entries({path:'מסלול',sys:'מערכות',rob:'רובוט'}).map(([k,v])=>`<button role="tab" id="tab-${k}" aria-selected="${ui.tab==k}" data-a="tab" data-v="${k}">${v}</button>`).join('');
  $('panel').innerHTML={path:pathTab,sys:sysTab,rob:robTab}[ui.tab]();$('side').scrollTop=y;
  const w=ui.tab+ui.t+','+ui.i,q=$('panel').querySelector('.st.sel');if(q&&w!=shown){const d=q.getBoundingClientRect().top-$('side').getBoundingClientRect().top,v=$('side').clientHeight;if(d<0||d>v-320)$('side').scrollTop+=d-v/3}shown=w;if(f&&document.activeElement?.id!=f)$(f)?.focus({preventScroll:true})}
 function tools(){$('tools').innerHTML=Object.entries(TOOLS).map(([k,v])=>`<button data-a="tool" data-v="${k}" class="${ui.tool==k?'on':''}" aria-pressed="${ui.tool==k}">${v}</button>`).join('');$('kind').innerHTML=O(kinds(),ui.kind);$('kind').hidden=ui.tool!='add';$('alli').value=S.alliance;$('preset').innerHTML='<option value="">טען מסלול...</option><option value="new">ריק</option>'+O(Object.fromEntries(Object.entries(PRE).map(([k,v])=>[k,v[0]])))}
 const hi=s=>esc(s).replace(/(\/\/[^\n]*)|(&#34;.*?&#34;)|\b(package|import|public|private|protected|abstract|super|this|static|final|class|extends|return|new|if|void|boolean|int|double|null)\b|(\.\w+)(?=\()/g,(m,c,q,k,f)=>c?`<span class="m">${c}</span>`:q?`<span class="s">${q}</span>`:k?`<span class="k">${k}</span>`:`<span class="n">${f}</span>`);
-function code(){const p=$('out'),a=p.scrollTop,b=p.scrollLeft;p.innerHTML=hi(gen(S,ui.view));p.scrollTop=a;p.scrollLeft=b;['full','tr'].forEach(v=>$('v-'+v).className=ui.view==v?'on':'')}
+function code(){const p=$('out'),a=p.scrollTop,b=p.scrollLeft,v=ui.view,f=FILES[v]+'.java',src=files[v]||'',w=src.trim()?weave(S,v,src):null,R=routine(S);
+ result=w?.text||'';const t=result||(v=='main'?mainBlock(S):autoBlock(S,v));
+ p.innerHTML=hi(t);p.scrollTop=a;p.scrollLeft=b;Object.keys(FILES).forEach(k=>$('v-'+k).className=v==k?'on':'');
+ for(const[k,x]of[['cls',S.opts.cls],['title',S.opts.title]])if(document.activeElement!=$('f-opts-'+k))$('f-opts-'+k).value=x;
+ $('srcl').textContent='הדבק כאן את '+f+' הנוכחי מהקוד שלכם';if($('src').value!=src)$('src').value=src;
+ $('srcm').className='note'+(w?.error?' bad':'');$('srcm').textContent=w?.error||(w?`${R.e} נמצא בקובץ שלמטה. העתק והחלף את כל ${f}. אם הקובץ השתנה בקוד שלכם, הדבק אותו מחדש.`:'עד שתדביק, מוצג למטה רק החלק שיתווסף.');
+ $('copy').disabled=!result;$('copy').textContent='העתק '+f}
+$('src').addEventListener('input',e=>{files[ui.view]=e.target.value;try{localStorage.setItem(FKEY,JSON.stringify(files))}catch{}code();jump()});
+// Scrolls the output to the added routine.
+function jump(){const p=$('out'),w=document.createTreeWalker(p,4);let n;while(n=w.nextNode())if(n.data.includes('>>> מתכנן המסלולים: '+routine(S).e)){const r=document.createRange();r.selectNode(n);p.scrollTop+=r.getBoundingClientRect().top-p.getBoundingClientRect().top-12;return}}
 const calc=()=>{sim=simulate(S,ui.br);T=min(T,sim.total)};
 const draw=()=>{calc();field();timeline();code()};
 const all=()=>{draw();panel();tools();buttons()};
@@ -121,7 +130,7 @@ const setAct=(o,v)=>{o.act=v;if(ACTS[v]?.[3])o.p=ACTS[v][4];else delete o.p};
 const lastOf=b=>S.trajs.findLastIndex(t=>(t.br||'')==b);
 const A={
  undo(){travel(past,future)},redo(){travel(future,past)},
- play(){playing?stop():play()},tab(v){ui.tab=v},tool(v){ui.tool=v},view(v){ui.view=v},
+ play(){playing?stop():play()},tab(v){ui.tab=v},tool(v){ui.tool=v},view(v){ui.view=v;setTimeout(jump)},
  pick(v){const[t,i]=v.split(',').map(Number);const same=t==ui.t&&i==ui.i;pick(t,same&&i>=0?i:i)},
  newtr(b){const n=lastOf(b)+1;let k=S.trajs.length+1;while(S.trajs.some(t=>t.name=='traj'+k))k++;S.trajs.splice(n,0,TR('traj'+k,[],[],b));pick(n,-1);if(ui.tool=='sel')ui.tool='add'},
  split(){S.trajs.push(TR('pathATraj',[],[],'A'),TR('pathBTraj',[],[],'B'));pick(lastOf('A'),-1)},see(v){pick(lastOf(v),-1)},
@@ -132,7 +141,7 @@ const A={
  dup(){insert({...S.trajs[ui.t].steps[ui.i]})},del(){if(ui.i>=0)S.trajs[ui.t].steps.splice(ui.i--,1)},
  addaft(v){(S.trajs[v].after??=[]).push({act:'shoot',p:1.5})},delaft(v){const[t,k]=v.split(',');S.trajs[t].after.splice(k,1)},
  newcus(){S.custom.push({id:uid(),name:'פעולה '+(S.custom.length+1),code:'robot.intake.onAction()',time:0})},delcus(v){drop(S.custom.splice(+v,1)[0].id);fix()},
- copy(_,b){copy(gen(S,ui.view),b);return 1},copyjson(_,b){copy(cur(),b);return 1},
+ copy(_,b){copy(result,b);return 1},copyjson(_,b){copy(cur(),b);return 1},
  import(){let o;try{o=JSON.parse($('json').value)}catch{}if(!valid(o)){$('jmsg').textContent='הטקסט אינו פרויקט תקין. הפרויקט הנוכחי לא השתנה.';return 1}S=o;pick(0,-1);T=0}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(!A[a](b.dataset.v,b)&&a!='play'&&a!='undo'&&a!='redo'){commit();all()}});
 $('kind').addEventListener('change',e=>{ui.kind=e.target.value});
@@ -188,7 +197,7 @@ const up=e=>{if(stroke){const st=fit(stroke);stroke=null;if(st.length)insert(...
  else if(drag){drag=null;commit()}};
 $('field').addEventListener('pointerup',up);$('field').addEventListener('pointercancel',()=>{if(stroke){stroke=null;field()}if(drag&&!drag.tap)commit();drag=null});
 
-const start=d=>{const l=load();S=valid(d?.S)?d.S:valid(l)?l:SAMPLE();if(d?.ui)Object.assign(ui,d.ui);saved=cur();fix();if(!d&&!l)T=1.2;all()};
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,ui}));
+const start=d=>{const l=load();S=valid(d?.S)?d.S:valid(l)?l:SAMPLE();if(d?.ui)Object.assign(ui,d.ui);if(!FILES[ui.view])ui.view='main';if(d?.files)files=d.files;saved=cur();fix();if(!d&&!l)T=1.2;all()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,ui,files}));
 hot?.ready?hot.ready(start):start(hot?.data);
 }

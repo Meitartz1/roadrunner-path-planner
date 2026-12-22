@@ -73,9 +73,10 @@ footer{padding-block:20px 40px;font-size:14px;color:var(--mut)}
  <div id="warn"></div>
 </section>
 <section class="pan" id="side"><div class="tabs" role="tablist" id="tabs"></div><div id="panel"></div></section>
-<section class="pan" id="code"><div class="row"><h2 style="flex:1">קוד Java מוכן</h2><button id="v-full" data-a="view" data-v="full">OpMode מלא</button><button id="v-tr" data-a="view" data-v="tr">רק מסלולים</button><button class="pri" data-a="copy" id="copy">העתק קוד</button></div><pre id="out" tabindex="0"></pre></section>
+<section class="pan" id="code"><div class="row"><h2 style="flex:1 1 200px">הוספה לקוד הרובוט</h2><button id="v-main" data-a="view" data-v="main">MainAuto</button><button id="v-red" data-a="view" data-v="red">RedAutos</button><button id="v-blue" data-a="view" data-v="blue">BlueAutos</button><button class="pri" data-a="copy" id="copy">העתק קוד</button></div><div class="g" style="margin-top:12px"><label>שם המסלול בקוד (אנגלית)<input class="en" dir="ltr" spellcheck="false" id="f-opts-cls" data-k="opts.cls"></label><label>שם ב-Driver Station<input id="f-opts-title" data-k="opts.title"></label></div>
+<label style="margin-top:10px" for="src" id="srcl"></label><textarea id="src" spellcheck="false" style="min-height:90px"></textarea><p id="srcm" class="note" role="status"></p><pre id="out" tabindex="0"></pre></section>
 </main>
-<footer>היחידות: אינץ' ומעלות. הצירים כמו ב-<bdi>MainAuto</bdi>: הצד שלנו תמיד למטה, ואותן נקודות לשתי הבריתות. מיקומי האלמנטים לפי התרשים ב-<a href="https://github.com/acmerobotics/MeepMeep/pull/24">MeepMeep PR #24</a>, לא לפי CAD רשמי. את הקובץ שמים ב-<bdi>opmodes/auto</bdi> של <bdi>MishMash-Code</bdi>.</footer>
+<footer>היחידות: אינץ' ומעלות. הצירים כמו ב-<bdi>MainAuto</bdi>: הצד שלנו תמיד למטה, ואותן נקודות לשתי הבריתות. מיקומי האלמנטים לפי התרשים ב-<a href="https://github.com/acmerobotics/MeepMeep/pull/24">MeepMeep PR #24</a>, לא לפי CAD רשמי. המסלול נכנס ל-<bdi>MainAuto</bdi> של <bdi>MishMash-Code</bdi>.</footer>
 <script>
 /*SIM*/
 const D=Math.PI/180,{cos,sin,atan2,abs,hypot,min,max,sqrt,ceil,sign}=Math;
@@ -222,13 +223,14 @@ function simulate(S,view='A'){
  out.pose=t=>{const d=out.drive;if(!d.length)return[S.start.x,S.start.y,S.start.h*D];let q=d[0];for(const e of d)if(e.t0<=t)q=e;else break;return q.pose(min(q.dur,t-q.t0))};
  return out}
 /*GEN*/
-const RES=new Set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield robot alliance startPose auto pathA pathB hardwareMap telemetry gamepad1 gamepad2 time Action Actions Alliance Autonomous LinearOpMode Robot RobotConstants IntakeConstants PoseStorage IfAction WaitUntilAction Vision Pose2d Vector2d SequentialAction ParallelAction TrajectoryActionBuilder VelConstraint AccelConstraint TranslationalVelConstraint ProfileAccelConstraint Red Blue MainAuto Object String Math Override'.split(' '));
+const RES=new Set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield robot alliance routine autoTimer startPose auto pathA pathB hardwareMap telemetry gamepad1 gamepad2 time Action Actions Alliance Autonomous LinearOpMode Robot RobotConstants IntakeConstants PoseStorage IfAction WaitUntilAction Vision Pose2d Vector2d SequentialAction ParallelAction TrajectoryActionBuilder VelConstraint AccelConstraint TranslationalVelConstraint ProfileAccelConstraint Red Blue MainAuto Object String Math Override'.split(' '));
 const num=v=>String(+(+v||0).toFixed(3)).replace(/^-0$/,'0'),rad=v=>`Math.toRadians(${num(v)})`,cap=s=>s[0].toUpperCase()+s.slice(1),low=s=>s[0].toLowerCase()+s.slice(1);
 const ident=(s,f)=>{s=String(s||'').trim().replace(/[\s-]+(\w)/g,(_,c)=>c.toUpperCase()).replace(/\W/g,'');return !s?f:/^\d/.test(s)?'_'+s:s};
 const uniq=(set,n)=>{let r=n,i=2;while(set.has(r)||RES.has(r))r=n+i++;set.add(r);return r};
 const str=s=>JSON.stringify(String(s||'').replace(/[\r\n]/g,' '));
 function names(S){const vars=new Set;return{cls:uniq(new Set,cap(ident(S.opts.cls,'PlannedAuto'))),tr:S.trajs.map((t,i)=>{const n=low(ident(t.name,'traj'+(i+1)));let r=n,k=2;while(vars.has(r)||vars.has(r+'Action')||RES.has(r))r=n+k++;vars.add(r);vars.add(r+'Action');return r})}}
-function gen(S,view){
+// The routine alone: start pose, constraints and buildAuto(). weave() places it inside the team's files.
+function gen(S){
  const N=names(S),I='        ',vel=new Set,acc=new Set,id=v=>num(v).replace('.','_');
  const call=a=>{if(ACTS[a.act])return ACTS[a.act][2](num(max(0,a.p??ACTS[a.act][4]??0)));return custom(S,a.act)?.code.trim().replace(/;+$/,'')||null};
  const step=s=>{
@@ -251,72 +253,43 @@ function gen(S,view){
  const all=body+plan,consts=[...vel].map(v=>`    private static final VelConstraint VEL_${id(v)} = new TranslationalVelConstraint(${v});\n`).join('')+[...acc].map(v=>`    private static final AccelConstraint ACCEL_${id(v)} = new ProfileAccelConstraint(-${v}, ${v});\n`).join('');
  const pose=`    private static final Pose2d START_POSE = new Pose2d(${num(S.start.x)}, ${num(S.start.y)}, ${rad(S.start.h)});\n`;
  const build=`    private Action buildAuto() {\n${body}\n\n${plan}\n    }`;
- if(view=='tr')return(pose+consts+'\n'+build).replace(/^ {4}/gm,'');
- const rr='com.acmerobotics.roadrunner.',tc='org.firstinspires.ftc.teamcode.',use=k=>new RegExp('\\b'+k+'\\b').test(all+consts),im=[];
- ['AccelConstraint','Action','ParallelAction','Pose2d','ProfileAccelConstraint','SequentialAction','SleepAction','InstantAction','TrajectoryActionBuilder','TranslationalVelConstraint','Vector2d','VelConstraint'].forEach(k=>(k=='Action'||k=='Pose2d'||use(k))&&im.push(rr+k));
- im.push(rr+'ftc.Actions','com.qualcomm.robotcore.eventloop.opmode.Autonomous','com.qualcomm.robotcore.eventloop.opmode.LinearOpMode','',tc+'Robot');if(use('RobotConstants'))im.push(tc+'RobotConstants');im.push(tc+'subsystems.IntakeConstants');
- const cells=[['garden','RED_AUDIENCE','BLUE_FAR'],['loading','RED_FAR','BLUE_AUDIENCE']].filter(c=>use(c[0]+'SideCell'));if(cells.length)im.push(tc+'subsystems.Vision');
- im.push(tc+'util.Alliance');if(has)im.push(tc+'util.IfAction');im.push(tc+'util.PoseStorage');if(use('WaitUntilAction'))im.push(tc+'util.WaitUntilAction');
- const op=(c,A)=>`    @Autonomous(name = ${str(c+' - '+(S.opts.title||N.cls))}, group = "${c}", preselectTeleOp = "Main TeleOp")
-    public static class ${c} extends ${N.cls} {
-        public ${c}() {
-            super(Alliance.${A});
-        }
-    }`;
- return`package org.firstinspires.ftc.teamcode.opmodes.auto;
-
-${im.map(i=>i?`import ${i};`:'').join('\n')}
-
-/** נוצר במתכנן המסלולים. אותן נקודות לשתי הבריתות, כמו ב-MainAuto. */
-public abstract class ${N.cls} extends LinearOpMode {
-
-${op('Red','RED')}
-
-${op('Blue','BLUE')}
-
-${pose}${consts}
-    private final Alliance alliance;
-    private Robot robot;
-
-    protected ${N.cls}(Alliance alliance) {
-        this.alliance = alliance;
+ return(pose+consts+'\n'+build).replace(/^ {4}/gm,'');
+}
+const routine=S=>{const c=cap(ident(S.opts.cls,'PlannedAuto')),e=c.replace(/([a-z0-9])([A-Z])/g,'$1_$2').replace(/([A-Z])([A-Z][a-z])/g,'$1_$2').toUpperCase();return{cls:c,fn:low(c),e}};
+function mainBlock(S){const R=routine(S);return gen(S).replace(/\bSTART_POSE\b/g,'START_'+R.e).replace(/\b(VEL|ACCEL)_(\d\w*)/g,R.e+'_$1_$2').replace('private Action buildAuto()',`private Action ${R.fn}()`)
+ .replace(/\bgardenSideCell\(\)/g,'forAlliance(Vision.Cell.RED_AUDIENCE)').replace(/\bloadingSideCell\(\)/g,'forAlliance(Vision.Cell.RED_FAR)')}
+function autoBlock(S,file){const R=routine(S),c=file=='red'?'Red':'Blue';return`@Autonomous(name = ${str(c+' - '+(S.opts.title||R.cls))}, group = "${c}", preselectTeleOp = "Main TeleOp")
+public static class ${R.cls} extends MainAuto {
+    public ${R.cls}() {
+        super(Alliance.${c.toUpperCase()}, Routine.${R.e});
     }
-
-    @Override
-    public void runOpMode() {
-        // INIT: רק בנייה, שום דבר לא זז (G403)
-        robot = new Robot(hardwareMap, START_POSE);
-        Action auto = buildAuto();
-
-        while (opModeInInit()) {
-            telemetry.addData("ברית", alliance);
-            telemetry.addData("CELLS שהמצלמה רואה", robot.vision.getVisibleCells());
-            telemetry.update();
-        }
-        if (isStopRequested()) return;
-
-        PoseStorage.alliance = alliance;
-        PoseStorage.poseKnown = false;
-        robot.drive.setPose(START_POSE);
-        robot.start();
-        robot.intake.setCollectPower(IntakeConstants.INTAKE_AUTO_POWER);
-
-        // withUpdates שומר על מהירות השוטר לאורך כל האוטונומי
-        Actions.runBlocking(robot.withUpdates(auto));
-
-        robot.stopAll();
-        PoseStorage.currentPose = robot.drive.getPose();
-        PoseStorage.poseKnown = true;
-    }
-
-${build}
-${cells.map(c=>`
-    /** ה-CELL של הברית שלנו בצד של ה-${c[0]=='garden'?'GARDEN':'LOADING ZONE'}. */
-    private Vision.Cell ${c[0]}SideCell() {
-        return alliance == Alliance.RED ? Vision.Cell.${c[1]} : Vision.Cell.${c[2]};
-    }
-`).join('')}}
-`}
+}`}
+const FILES={main:'MainAuto',red:'RedAutos',blue:'BlueAutos'};
+const PKG={roadrunner:['AccelConstraint','InstantAction','ParallelAction','Pose2d','ProfileAccelConstraint','SequentialAction','SleepAction','TrajectoryActionBuilder','TranslationalVelConstraint','Vector2d','VelConstraint'],util:['IfAction','WaitUntilAction'],team:['RobotConstants'],subsystems:['Vision']};
+const PRE_PKG={roadrunner:'com.acmerobotics.roadrunner.',util:'org.firstinspires.ftc.teamcode.util.',team:'org.firstinspires.ftc.teamcode.',subsystems:'org.firstinspires.ftc.teamcode.subsystems.'};
+// Adds the routine to a pasted file. Code between the planner's own markers is replaced; nothing else is rewritten.
+function weave(S,file,src){
+ const R=routine(S),bad=m=>({error:m}),crlf=src.includes('\r\n');let t=src.replace(/\r\n/g,'\n');
+ if(!new RegExp('\\bclass '+FILES[file]+'\\b').test(t)||t.lastIndexOf('}')<0)return bad(`זה לא הקובץ ${FILES[file]}.java. הדבק את כל תוכן הקובץ.`);
+ const open=`    // >>> מתכנן המסלולים: ${R.e}`,close=`    // <<< מתכנן המסלולים: ${R.e}`,i=t.indexOf(open+'\n'),j=t.indexOf(close+'\n');
+ if((i<0)!=(j<0)||j<i)return bad(`סימוני המתכנן של ${R.e} בקובץ נפגעו. החזר את שתי השורות שמתחילות ב->>> וב-<<<, או שנה את שם המסלול.`);
+ const out=i<0?t:t.slice(0,i)+t.slice(j),taken=n=>bad(`השם ${n} כבר קיים בקובץ. בחר שם אחר למסלול.`);
+ const body=file=='main'?mainBlock(S):autoBlock(S,file),block=open+'\n'+body.split('\n').map(l=>l?'    '+l:l).join('\n')+'\n';
+ if(file=='main'){if(new RegExp(`\\b${R.fn}\\s*\\(\\)\\s*\\{`).test(out))return taken(R.fn)}else if(new RegExp(`\\bclass ${R.cls}\\b`).test(out))return taken(R.cls);
+ if(i>=0)t=t.slice(0,i)+block+t.slice(j);else{const k=t.lastIndexOf('}');t=t.slice(0,k).trimEnd()+'\n\n'+block+close+'\n'+t.slice(k)}
+ if(file=='main'){
+  const en=/enum Routine\s*\{([^}]*)\}/.exec(t);if(!en)return bad('לא מצאתי את enum Routine בקובץ.');
+  const has=new RegExp(`\\b${R.e}\\b`).test(en[1]);if(has&&i<0)return taken(R.e);
+  const put=(re,line,test,what)=>{const m=re.exec(t);if(!m)return what;const at=m.index+m[0].length;if(!test.test(t))t=t.slice(0,at)+line+t.slice(at)};
+  if(!has)put(/enum Routine\s*\{/,`\n        ${R.e},`,/$^/);
+  const miss=put(/Pose2d startPoseFor\(Routine r\)\s*\{/,`\n        if (r == Routine.${R.e}) {\n            return START_${R.e};\n        }`,new RegExp(`return START_${R.e};`),'startPoseFor(Routine r)')
+   ||put(/Action buildRoutine\(Routine r\)\s*\{\s*switch \(r\)\s*\{/,`\n            case ${R.e}:\n                return ${R.fn}();`,new RegExp(`case ${R.e}:`),'buildRoutine עם switch (r)');
+  if(miss)return bad(`לא מצאתי את ${miss} בקובץ.`);
+  if(/forAlliance\(/.test(body)&&!/Vision\.Cell forAlliance\(/.test(t))return bad('לא מצאתי את forAlliance בקובץ.');
+  const add=Object.entries(PKG).flatMap(([g,l])=>l.filter(k=>new RegExp('\\b'+k+'\\b').test(body)).map(k=>`import ${PRE_PKG[g]}${k};`)).filter(l=>!t.includes(l));
+  if(add.length){const k=t.indexOf('\nimport ')+1;if(!k)return bad('לא מצאתי שורות import בקובץ.');t=t.slice(0,k)+add.join('\n')+'\n'+t.slice(k)}
+ }
+ return{text:crlf?t.replace(/\n/g,'\r\n'):t}}
 const M=(kind,x,y,h,t,slow)=>({type:'move',kind,x,y,h,t,v:slow?30:0,a:slow?15:0}),TN=deg=>({type:'tangent',deg}),AC=(act,p)=>p==null?{act}:{act,p},TR=(name,steps,after=[],br='')=>({name,steps,after,par:false,br});
 const LH='splineToLinearHeading',SH='splineToSplineHeading',PARK=(n,br)=>TR(n,[TN(270),M(LH,-44,-60,180,270,1)],[],br);
 const base=(title,cls,start,trajs)=>({v:2,start,robot:{w:18,l:18,vel:50,acc:50,dec:30,av:180,aa:180,track:11.295,lat:1},est:{spin:1.5,stop:.2,cell:3},alliance:'RED',cond:'garden',opts:{cls,title},custom:[],trajs});
