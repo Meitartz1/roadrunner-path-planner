@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>מתכנן מסלולי RoadRunner</title>
-<meta name="claude:search" content="A Hebrew path planner and simulator for FTC robots using RoadRunner 1.0. The person draws trajectories on a field by clicking points or freehand, adds servo and motor system actions, splits the route into several trajectories, plays the simulation and copies a ready Java OpMode. Grey foam field beside a step list, with code below. Similar to MeepMeep or a path visualizer.">
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><title>מתכנן מסלולי BIOBUZZ</title>
+<meta name="claude:search" content="A Hebrew autonomous path planner and simulator for the FTC BIOBUZZ season with RoadRunner 1.0. The person draws trajectories on the field with the HIVE, FLOWERS, GARDEN and LOADING ZONE, adds shooter, intake and flower ramp actions, splits the route by what the camera sees, plays it and copies a Java OpMode. Field beside a step list, code below. Similar to MeepMeep.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
@@ -30,6 +30,7 @@ main{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;
 #play{min-width:92px}
 #time{font:600 16px 'JetBrains Mono',monospace;direction:ltr;min-width:118px;text-align:center}
 #tl{direction:ltr;position:relative;height:30px;margin-top:8px;border-radius:5px;overflow:hidden;background:var(--bg)}
+footer a{color:inherit}.bh{font-weight:700;padding:10px;margin:0 0 8px;background:var(--bg);border-radius:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.bh span{flex:1 1 160px}
 #tl i{position:absolute;top:0;height:18px;border-inline-end:2px solid var(--pan)}#tl b{position:absolute;bottom:0;height:9px;min-width:4px;background:var(--ink);border-radius:2px}
 #scrub{direction:ltr;padding:0;border:0;background:none;accent-color:var(--accbg);display:block}
 #now{min-height:24px;font-size:15px;color:var(--mut)}
@@ -51,7 +52,7 @@ label{font-size:14px;color:var(--mut);display:block}label.c{display:flex;gap:8px
 label input,label select{color:var(--ink);font-size:16px}
 .w{grid-column:1/-1}.note{font-size:14px;color:var(--mut);margin:6px 0}.bad{color:var(--bad);font-weight:500}
 .sys{border-top:1px solid var(--line);padding-block:14px}.sys:first-of-type{border:0;padding-top:0}
-.act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 44px;gap:8px;align-items:end;margin-top:8px}.act button{padding:0}
+.act{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 44px;gap:8px;align-items:end;margin-top:8px}.act button{padding:0}
 .aft{border-top:1px dashed var(--line);margin-top:6px;padding:8px 10px 0}
 #code{grid-column:1/-1}pre{direction:ltr;text-align:left;margin:12px 0 0;padding:16px;border-radius:6px;background:#1b1d20;color:#e8e8e4;font-size:14px;line-height:1.55;overflow:auto;max-height:620px}
 pre .k{color:#ff9b6b}pre .s{color:#b8d977}pre .n{color:#7fd0ff}pre .m{color:#9a9ea6}
@@ -60,8 +61,8 @@ footer{padding-block:20px 40px;font-size:14px;color:var(--mut)}
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#side{max-height:none}h1{font-size:24px}}
 @media(max-width:480px){.act{grid-template-columns:repeat(2,minmax(0,1fr))}.pan{padding:10px}}
 </style></head><body>
-<header><h1>מתכנן מסלולי RoadRunner 1.0</h1>
-<div class="row"><button id="undo" data-a="undo">בטל</button><button id="redo" data-a="redo">בצע שוב</button><button data-a="new">פרויקט חדש</button></div></header>
+<header><h1>מתכנן מסלולי BIOBUZZ</h1>
+<div class="row"><button id="undo" data-a="undo">בטל</button><button id="redo" data-a="redo">בצע שוב</button><select id="alli" data-k="alliance" aria-label="ברית" style="width:auto"><option value="RED">ברית אדומה</option><option value="BLUE">ברית כחולה</option></select><select id="preset" aria-label="טען מסלול" style="width:auto"></select></div></header>
 <main>
 <section class="pan" aria-label="מגרש">
  <div class="row"><span class="row" id="tools"></span><select id="kind" aria-label="סוג תנועה"></select></div>
@@ -74,7 +75,7 @@ footer{padding-block:20px 40px;font-size:14px;color:var(--mut)}
 <section class="pan" id="side"><div class="tabs" role="tablist" id="tabs"></div><div id="panel"></div></section>
 <section class="pan" id="code"><div class="row"><h2 style="flex:1">קוד Java מוכן</h2><button id="v-full" data-a="view" data-v="full">OpMode מלא</button><button id="v-tr" data-a="view" data-v="tr">רק מסלולים</button><button class="pri" data-a="copy" id="copy">העתק קוד</button></div><pre id="out" tabindex="0"></pre></section>
 </main>
-<footer>היחידות: אינץ' ומעלות. הזמנים מחושבים מהמגבלות בלשונית "רובוט", ומשכי המערכות הם הערכה שלך. הקוד מתאים ל-road-runner-quickstart עם <span dir="ltr">MecanumDrive</span>.</footer>
+<footer>היחידות: אינץ' ומעלות. הצירים כמו ב-<bdi>MainAuto</bdi>: הצד שלנו תמיד למטה, ואותן נקודות לשתי הבריתות. מיקומי האלמנטים לפי התרשים ב-<a href="https://github.com/acmerobotics/MeepMeep/pull/24">MeepMeep PR #24</a>, לא לפי CAD רשמי. את הקובץ שמים ב-<bdi>opmodes/auto</bdi> של <bdi>MishMash-Code</bdi>.</footer>
 <script>
 /*SIM*/
 const D=Math.PI/180,{cos,sin,atan2,abs,hypot,min,max,sqrt,ceil,sign}=Math;
@@ -124,16 +125,16 @@ function buildPaths(segs,h0){
  if(segs.length)closePos(segs[segs.length-1]);
  return{paths:out,endH}}
 function profile(path,R){
- const ss=[0],vm=[],L=[];
+ const ss=[0],vm=[],L=[],up=[],dn=[];
  path.forEach((g,gi)=>{const n=max(1,ceil(g.len/.25)),big=g.len/n;for(let i=0;i<n;i++){
   // finer cells where the robot rotates quickly, like RoadRunner's angular sampling
   const m=min(40,max(1,ceil(max(...[0,.25,.5,.75,1].map(q=>abs(g.hd((i+q)*big)[1])))*big/.2))),ds=big/m;for(let j=0;j<m;j++){
   const s0=i*big+j*ds,s=s0+ds/2,p=g.at(s),h=g.hd(s),a=p[2]-h[0],vx=cos(a),vy=sin(a)*R.lat,w=h[1]*R.track;
-  vm.push(min(R.vel/max(abs(vx-vy-w),abs(vx+vy-w),abs(vx-vy+w),abs(vx+vy+w)),R.av*D/max(1e-9,abs(h[1])),g.v||1e9));
+  vm.push(g.v||min(R.vel/max(abs(vx-vy-w),abs(vx+vy-w),abs(vx-vy+w),abs(vx+vy+w)),R.av*D/max(1e-9,abs(h[1]))));up.push(g.a||R.acc);dn.push(g.a||R.dec);
   L.push([gi,s0]);ss.push(ss[ss.length-1]+ds)}}});
  const n=vm.length,v=Array(n+1).fill(0);
- for(let i=0;i<n;i++)v[i+1]=min(vm[i],i+1<n?vm[i+1]:0,sqrt(v[i]**2+2*R.acc*(ss[i+1]-ss[i])));
- for(let i=n-1;i>=0;i--)v[i]=min(v[i],sqrt(v[i+1]**2+2*R.dec*(ss[i+1]-ss[i])));
+ for(let i=0;i<n;i++)v[i+1]=min(vm[i],i+1<n?vm[i+1]:0,sqrt(v[i]**2+2*up[i]*(ss[i+1]-ss[i])));
+ for(let i=n-1;i>=0;i--)v[i]=min(v[i],sqrt(v[i+1]**2+2*dn[i]*(ss[i+1]-ss[i])));
  const t=[0];for(let i=0;i<n;i++)t.push(t[i]+2*(ss[i+1]-ss[i])/(v[i]+v[i+1]));
  const off=[0];path.forEach(g=>off.push(off[off.length-1]+g.len));
  return{dur:t[n],off,
@@ -143,23 +144,46 @@ function profile(path,R){
    const x=s-ss[a],A=(v[a+1]**2-v[a]**2)/2/(ss[a+1]-ss[a]);return t[a]+(x<=0?0:2*x/(v[a]+sqrt(max(0,v[a]**2+2*A*x))))}}}
 function turnProf(ang,R){const A=abs(ang),w=R.av*D,a=R.aa*D,ta=min(w/a,sqrt(A/a)),d=a*ta*ta,tc=(A-d)/w>0&&ta==w/a?(A-d)/w:0,dur=2*ta+tc,pk=a*ta;
  return{dur,at:t=>sign(ang)*(t<ta?a*t*t/2:t<ta+tc?d/2+pk*(t-ta):A-a*max(0,dur-t)**2/2)}}
-const actDur=(S,s,a)=>{const y=S.systems.find(q=>q.id==s),c=y?.acts.find(q=>q.id==a);return c?+c.time||0:0};
-const actLabel=(S,s,a)=>{const y=S.systems.find(q=>q.id==s),c=y?.acts.find(q=>q.id==a);return c?y.name+'.'+c.name:'?'};
-function simulate(S){
+// Every action the team's code exposes: label, group, Java, parameter label, parameter default.
+const ACTS={
+ shoot:['ירי מלא','רצפים',p=>`robot.shootAction(${p})`,'שניות הזנה',1.5],
+ collect:['התחל איסוף (איסוף + הובלה)','רצפים',()=>'robot.collectAction()'],
+ stopCollect:['עצור איסוף','רצפים',()=>'robot.stopCollectingAction()'],
+ spin:['סובב שוטר','שוטר',p=>`robot.shooter.spinUpAction(${p})`,'ticks לשנייה',1680],
+ ready:['חכה שהשוטר מוכן','שוטר',()=>'robot.shooter.waitUntilReadyAction()'],
+ spinOff:['עצור שוטר','שוטר',()=>'robot.shooter.stopAction()'],
+ flowerDown:['רמפת FLOWER למטה','FLOWER',()=>'robot.flower.downAction()'],
+ flowerUp:['רמפת FLOWER למעלה','FLOWER',()=>'robot.flower.upAction()'],
+ seeGarden:['חכה ל-CELL בצד GARDEN','מצלמה',p=>`new WaitUntilAction(() -> robot.vision.sees(gardenSideCell()), ${p})`,'מקסימום שניות',5],
+ seeLoading:['חכה ל-CELL בצד LOADING','מצלמה',p=>`new WaitUntilAction(() -> robot.vision.sees(loadingSideCell()), ${p})`,'מקסימום שניות',5],
+ intakeOn:['איסוף דולק','מנגנון בודד',()=>'robot.intake.onAction()'],intakeOff:['איסוף כבוי','מנגנון בודד',()=>'robot.intake.offAction()'],intakeRev:['איסוף אחורה','מנגנון בודד',()=>'robot.intake.reverseAction()'],
+ feed:['הובלה קדימה','מנגנון בודד',()=>'robot.transfer.feedAction()'],feedOff:['הובלה כבויה','מנגנון בודד',()=>'robot.transfer.offAction()'],feedRev:['הובלה אחורה','מנגנון בודד',()=>'robot.transfer.reverseAction()'],
+ stopOpen:['מעצור פתוח','מנגנון בודד',()=>'robot.stopper.openAction()'],stopClose:['מעצור סגור','מנגנון בודד',()=>'robot.stopper.closeAction()']};
+const custom=(S,a)=>(S.custom||[]).find(c=>c.id==a);
+const actLabel=(S,m)=>ACTS[m.act]?ACTS[m.act][0]+(ACTS[m.act][3]?' '+num(m.p??ACTS[m.act][4]):''):custom(S,m.act)?.name||'?';
+const CELL=[16.35,-12.75];
+const aimErr=p=>{const cx=p[0]>=0?CELL[0]:-CELL[0];return wrap(atan2(CELL[1]-p[1],cx-p[0])+Math.PI-p[2])/D};
+function simulate(S,view='A'){
  const R=S.robot,out={drive:[],ev:[],draw:[],err:{},info:{},ends:[],starts:[],tt:[]};
- let x=S.start.x,y=S.start.y,h=S.start.h*D,T=0,last=h;
+ let x=S.start.x,y=S.start.y,h=S.start.h*D,T=0,last=h,spun=null,fork=null,br='',drive=out.drive,evs=out.ev;
+ const fin=()=>{if(br==''||br==view){out.total=T;out.final=[x,y,h]}};
+ // Returns how long the action takes when it starts at time t.
+ const dur=(m,t)=>{const p=max(0,+(m.p??ACTS[m.act]?.[4])||0),e=S.est,rdy=()=>{if(spun==null)spun=t;return max(0,spun+e.spin-t)};
+  switch(m.act){case'shoot':return rdy()+e.stop+p;case'spin':spun??=t;return 0;case'ready':return spun==null?4:rdy();case'spinOff':spun=null;return 0;case'seeGarden':case'seeLoading':return min(p,e.cell)}
+  return +custom(S,m.act)?.time||0};
  S.trajs.forEach((tr,ti)=>{
+  const nb=tr.br||'';if(nb&&nb!=br){fork??={x,y,h,last,T,spun};({x,y,h,last,T,spun}=fork);br=nb;[drive,evs]=nb==view?[out.drive,out.ev]:[[],[]]}
   let tan=last,segs=[],marks=[],brk=false,brkI=0,endT=T;const ends=[],t0=T;
   out.starts.push({x,y,h,tan});
   const fail=(i,m)=>out.err[ti+'-'+i]=m;
-  const event=(t,m)=>{const d=actDur(S,m.sys,m.act);out.ev.push({t0:t,dur:d,name:actLabel(S,m.sys,m.act),ti});endT=max(endT,t+d)};
-  const hold=d=>{if(d>0)out.drive.push({t0:T,dur:d,ti,pose:(p=>()=>p)([x,y,h])});T+=d};
+  const event=(t,m)=>{const d=dur(m,t);evs.push({t0:t,dur:d,name:actLabel(S,m),act:m.act,p:m.p,ti});endT=max(endT,t+d);return d};
+  const hold=d=>{if(d>0)drive.push({t0:T,dur:d,ti,pose:(p=>()=>p)([x,y,h])});T+=d};
   const end=()=>{
    if(!segs.length){marks.forEach(m=>fail(m.i,'afterDisp חייב לבוא לפני תנועה באותו מקטע'));marks=[];return}
    if(brk)fail(brkI,'RoadRunner קורס אם אחרי תנועה בא שינוי כיוון בלי תנועה נוספת לפני עצירה. הזז את הצעד אחרי העצירה, או מחק אותו.');
    const B=buildPaths(segs,h);let k=0;
    B.paths.forEach((p,pi)=>{const pr=profile(p,R),a=k,z=k+p.length,lastP=pi==B.paths.length-1;
-    out.drive.push({t0:T,dur:pr.dur,ti,pose:pr.pose});
+    drive.push({t0:T,dur:pr.dur,ti,pose:pr.pose});
     marks.filter(m=>m.n>=a&&(m.n<z||lastP)).forEach(m=>event(T+(m.mode=='time'?pr.inv(pr.off[m.n-a])+m.v:pr.inv(pr.off[m.n-a]+m.v)),m));
     p.forEach(g=>{const pts=[];const n=max(2,ceil(g.len/1.5));for(let i=0;i<=n;i++){const q=g.at(g.len*i/n);pts.push([q[0],q[1]])}out.draw.push({ti,i:g.i,pts})});
     if(!lastP)out.info[ti+'-'+p[p.length-1].i]='הרובוט עוצר כאן לרגע: הכיוון לא ממשיך ברציפות לתנועה הבאה.';
@@ -175,121 +199,142 @@ function simulate(S){
     if(!out.err[ti+'-'+i]&&hypot(X-x,Y-y)<1e-3)fail(i,'הנקודה זהה לנקודה הקודמת. RoadRunner לא מקבל תנועה באורך אפס.');
     if(!out.err[ti+'-'+i]){
      g=pk=='spline'?splineSeg(x,y,tan,X,Y,s.t*D):lineSeg(x,y,X,Y);
-     g.brk=brk;brk=false;g.hm=hm;g.i=i;g.h=(s.h||0)*D;g.v=s.v>0?+s.v:0;segs.push(g);
+     g.brk=brk;brk=false;g.hm=hm;g.i=i;g.h=(s.h||0)*D;g.v=s.v>0?+s.v:0;g.a=s.a>0?+s.a:0;segs.push(g);
      if(f.includes('h')&&abs(wrap(g.h-hh))>179.5*D)out.info[ti+'-'+i]='סיבוב של 180 מעלות: הרובוט עלול להסתובב לכל אחד מהצדדים. שנה במעלה אחת כדי לקבוע כיוון.';
      hh=hm=='tan'?hh+wrap(g.t1-g.t0):hm=='const'?hh:g.h;x=X;y=Y;tan=g.t1}
    }else if(s.type=='tangent'||s.type=='reversed'){const n=s.type=='tangent'?s.deg*D:hh+(s.on?Math.PI:0);if(abs(wrap(n-tan))>=1e-6&&segs.length){brk=true;brkI=i}tan=n}
    else if(s.type=='wait'){end();hold(max(0,+s.sec||0))}
    else if(s.type=='turn'||s.type=='turnTo'){end();const a=s.type=='turn'?s.deg*D:wrap(s.deg*D-h);
-    if(abs(a)>1e-6){const p=turnProf(a,R),b=[x,y,h];out.drive.push({t0:T,dur:p.dur,ti,pose:t=>[b[0],b[1],b[2]+p.at(t)]});T+=p.dur}
+    if(abs(a)>1e-6){const p=turnProf(a,R),b=[x,y,h];drive.push({t0:T,dur:p.dur,ti,pose:t=>[b[0],b[1],b[2]+p.at(t)]});T+=p.dur}
     else fail(i,'סיבוב באפס מעלות. מחק את הצעד.');
     h=wrap(h+a);hh=h;last+=a;tan=h}
-   else if(s.type=='act'){const m={sys:s.sys,act:s.act,mode:s.mode,v:max(0,+s.v||0),n:segs.length,i};
-    if(s.mode=='stop'){end();const d=actDur(S,s.sys,s.act);event(T,m);hold(d)}
+   else if(s.type=='act'){const m={act:s.act,p:s.p,mode:s.mode,v:max(0,+s.v||0),n:segs.length,i};
+    if(s.mode=='stop'){end();
+      if(s.act=='shoot'&&abs(aimErr([x,y,h]))>8)out.info[ti+'-'+i]=`הגב של הרובוט סוטה ${Math.round(abs(aimErr([x,y,h])))}° מה-CELL הקרוב.`;
+      hold(event(T,m))}
     else if(s.mode=='time'&&!segs.length){if(marks.length){fail(marks[0].i,'RoadRunner מוחק afterDisp שבא מיד לפני afterTime. החלף את הסדר.');marks=[]}event(T+m.v,m)}
     else marks.push(m)}
    if(!segs.length)hh=h;
    ends.push({x,y,h:hh,tan})});
   end();T=max(T,endT)>T+1e-9?(hold(endT-T),T):T;
-  const ds=(tr.after||[]).map(a=>[a,actDur(S,a.sys,a.act)]);
-  if(tr.par){ds.forEach(([a])=>event(T,a));hold(max(0,...ds.map(d=>d[1])))}else ds.forEach(([a,d])=>{event(T,a);hold(d)});
-  out.ends.push(ends);out.tt.push([t0,T])});
- out.total=T;out.final=[x,y,h];
+  const af=tr.after||[];if(tr.par)hold(max(0,...af.map(a=>event(T,a))));else af.forEach(a=>hold(event(T,a)));
+  out.ends.push(ends);out.tt.push([t0,T,br==''||br==view]);fin()});
  out.pose=t=>{const d=out.drive;if(!d.length)return[S.start.x,S.start.y,S.start.h*D];let q=d[0];for(const e of d)if(e.t0<=t)q=e;else break;return q.pose(min(q.dur,t-q.t0))};
  return out}
 /*GEN*/
-const RES=new Set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield drive startPose hardwareMap telemetry gamepad1 gamepad2 time args goTo run wait notify notifyAll getClass toString hashCode equals clone finalize Action Actions Servo CRServo DcMotor DcMotorEx DcMotorSimple HardwareMap Pose2d Vector2d MecanumDrive SequentialAction ParallelAction SleepAction InstantAction TelemetryPacket NonNull Autonomous LinearOpMode ElapsedTime TrajectoryActionBuilder VelConstraint MinVelConstraint TranslationalVelConstraint Arrays Object String Math Override Config device device2 runOpMode opModeIsActive isStopRequested waitForStart stop start init loop idle sleep requestOpModeStop'.split(' '));
+const RES=new Set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield robot alliance startPose auto pathA pathB hardwareMap telemetry gamepad1 gamepad2 time Action Actions Alliance Autonomous LinearOpMode Robot RobotConstants IntakeConstants PoseStorage IfAction WaitUntilAction Vision Pose2d Vector2d SequentialAction ParallelAction TrajectoryActionBuilder VelConstraint AccelConstraint TranslationalVelConstraint ProfileAccelConstraint Red Blue MainAuto Object String Math Override'.split(' '));
 const num=v=>String(+(+v||0).toFixed(3)).replace(/^-0$/,'0'),rad=v=>`Math.toRadians(${num(v)})`,cap=s=>s[0].toUpperCase()+s.slice(1),low=s=>s[0].toLowerCase()+s.slice(1);
 const ident=(s,f)=>{s=String(s||'').trim().replace(/[\s-]+(\w)/g,(_,c)=>c.toUpperCase()).replace(/\W/g,'');return !s?f:/^\d/.test(s)?'_'+s:s};
 const uniq=(set,n)=>{let r=n,i=2;while(set.has(r)||RES.has(r))r=n+i++;set.add(r);return r};
 const str=s=>JSON.stringify(String(s||'').replace(/[\r\n]/g,' '));
-function names(S){const cls=new Set,vars=new Set,o={sys:{},act:{},tr:[]};
- o.cls=uniq(cls,cap(ident(S.opts.cls,'MyAuto')));
- S.systems.forEach((y,i)=>{const c=uniq(cls,cap(ident(y.name,'System'+(i+1))));o.sys[y.id]={cls:c,v:uniq(vars,low(c))};const m=new Set;y.acts.forEach((a,k)=>o.act[a.id]=uniq(m,low(ident(a.name,'action'+(k+1)))))});
- S.trajs.forEach((t,i)=>{const n=low(ident(t.name,'traj'+(i+1)));let r=n,k=2;while(vars.has(r)||vars.has(r+'Action')||RES.has(r))r=n+k++;vars.add(r);vars.add(r+'Action');o.tr.push(r)});
- return o}
+function names(S){const vars=new Set;return{cls:uniq(new Set,cap(ident(S.opts.cls,'PlannedAuto'))),tr:S.trajs.map((t,i)=>{const n=low(ident(t.name,'traj'+(i+1)));let r=n,k=2;while(vars.has(r)||vars.has(r+'Action')||RES.has(r))r=n+k++;vars.add(r);vars.add(r+'Action');return r})}}
 function gen(S,view){
- const N=names(S),call=a=>N.sys[a.sys]&&N.act[a.act]?`${N.sys[a.sys].v}.${N.act[a.act]}()`:null,L=[],vels=new Set;
+ const N=names(S),I='        ',vel=new Set,acc=new Set,id=v=>num(v).replace('.','_');
+ const call=a=>{if(ACTS[a.act])return ACTS[a.act][2](num(max(0,a.p??ACTS[a.act][4]??0)));return custom(S,a.act)?.code.trim().replace(/;+$/,'')||null};
  const step=s=>{
-  if(s.type=='move'){const f=KINDS[s.kind][3],p=[];const v=s.v>0?`vel${num(s.v).replace('.','_')}`:'';if(v)vels.add(+num(s.v));
+  if(s.type=='move'){const f=KINDS[s.kind][3],p=[];
    if(f.startsWith('xy'))p.push(f=='xyht'?`new Pose2d(${num(s.x)}, ${num(s.y)}, ${rad(s.h)})`:`new Vector2d(${num(s.x)}, ${num(s.y)})`);else p.push(num(f[0]=='x'?s.x:s.y));
-   if(f.includes('h')&&f!='xyht')p.push(rad(s.h));if(f.includes('t'))p.push(rad(s.t));if(v)p.push(v);return`.${s.kind}(${p.join(', ')})`}
+   if(f.includes('h')&&f!='xyht')p.push(rad(s.h));if(f.includes('t'))p.push(rad(s.t));
+   if(s.v>0||s.a>0){if(s.v>0){vel.add(+num(s.v));p.push('VEL_'+id(s.v))}else p.push('null');if(s.a>0){acc.add(+num(s.a));p.push('ACCEL_'+id(s.a))}}
+   return`.${s.kind}(${p.join(', ')})`}
   if(s.type=='tangent')return`.setTangent(${rad(s.deg)})`;if(s.type=='reversed')return`.setReversed(${!!s.on})`;
   if(s.type=='wait')return`.waitSeconds(${num(max(0,s.sec))})`;if(s.type=='turn')return`.turn(${rad(s.deg)})`;if(s.type=='turnTo')return`.turnTo(${rad(s.deg)})`;
   const c=call(s);return c&&(s.mode=='stop'?`.stopAndAdd(${c})`:`.${s.mode=='time'?'afterTime':'afterDisp'}(${num(max(0,s.v))}, ${c})`)};
- const I='        ',body=S.trajs.map((t,i)=>{const st=t.steps.map(step).filter(Boolean);return`${I}TrajectoryActionBuilder ${N.tr[i]} = ${i?N.tr[i-1]+'.endTrajectory().fresh()':'drive.actionBuilder(startPose)'}${st.map(q=>`\n${I}        ${q}`).join('')};`}).join('\n\n');
- const vel=[...vels].map(v=>`${I}VelConstraint vel${String(v).replace('.','_')} = new MinVelConstraint(Arrays.asList(\n${I}        drive.defaultVelConstraint, new TranslationalVelConstraint(${v})));\n`).join('');
- const pose=`${I}Pose2d startPose = new Pose2d(${num(S.start.x)}, ${num(S.start.y)}, ${rad(S.start.h)});\n${I}MecanumDrive drive = new MecanumDrive(hardwareMap, startPose);\n`;
- const seq=[];S.trajs.forEach((t,i)=>{seq.push(N.tr[i]+'Action');const a=(t.after||[]).map(call).filter(Boolean);if(t.par&&a.length>1)seq.push(`new ParallelAction(\n${I}                        ${a.join(`,\n${I}                        `)})`);else seq.push(...a)});
- const builds=N.tr.map(n=>`${I}Action ${n}Action = ${n}.build();`).join('\n');
- const run=`${I}Actions.runBlocking(\n${I}        new SequentialAction(\n${I}                ${seq.join(`,\n${I}                `)}));`;
- if(view=='tr')return (pose+(vel?'\n'+vel:'')+'\n'+body+'\n\n'+builds+'\n\n'+run).replace(/^ {8}/gm,'');
- const used={},cls=S.systems.map(y=>{
-  const c=N.sys[y.id].cls,ty=y.type=='servo'?'Servo':y.type=='cr'?'CRServo':'DcMotorEx',dv=[['device',y.hw,y.rev]];if(y.hw2)dv.push(['device2',y.hw2,y.rev2]);used[ty]=1;
-  const each=(f,p)=>dv.map(d=>p+f(d)).join('\n'),dir=y.type=='servo'?'Servo':'DcMotorSimple';if(dir!='Servo'&&(y.rev||y.hw2&&y.rev2))used[dir]=1;
-  const o=[`    public static class ${c} {`,each(d=>`private final ${ty} ${d[0]};`,'        '),'',`        public ${c}(HardwareMap hardwareMap) {`,
-   each(d=>`${d[0]} = hardwareMap.get(${ty}.class, ${str(d[1])});`+(d[2]?`\n            ${d[0]}.setDirection(${dir}.Direction.REVERSE);`:''),'            ')];
-  if(y.type=='motor'||y.type=='power'){used.DcMotor=1;o.push(each(d=>(y.type=='motor'?`${d[0]}.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);\n            `:'')+`${d[0]}.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);`,'            '))}
-  o.push('        }');
-  y.acts.forEach(a=>{const m=N.act[a.id],set=(f,v)=>dv.map(d=>`${d[0]}.${f}(${v});`).join(' '),t=max(0,+a.time||0);
-   o.push('',`        public Action ${m}() {`);
-   if(y.type=='motor'){o.push(`            return goTo(${Math.round(+a.val||0)}, ${num(y.pow||1)});`)}
-   else{const f=y.type=='servo'?'setPosition':'setPower',q=[`new InstantAction(() -> { ${set(f,num(a.val))} })`];used.InstantAction=1;
-    if(t>0){q.push(`new SleepAction(${num(t)})`);used.SleepAction=1;if(y.type!='servo'&&a.off)q.push(`new InstantAction(() -> { ${set(f,0)} })`)}
-    o.push(q.length>1?`            return new SequentialAction(\n                    ${q.join(',\n                    ')});`:`            return ${q[0]};`)}
-   o.push('        }')});
-  if(y.type=='motor'&&y.acts.length){used.goTo=1;o.push('',`        // Runs to an encoder position and keeps holding it after the action ends.
-        private Action goTo(int ticks, double power) {
-            return new Action() {
-                private ElapsedTime timer;
-
-                @Override
-                public boolean run(@NonNull TelemetryPacket packet) {
-                    if (timer == null) {
-                        timer = new ElapsedTime();
-${dv.map(d=>`                        ${d[0]}.setTargetPosition(ticks);\n                        ${d[0]}.setMode(DcMotor.RunMode.RUN_TO_POSITION);\n                        ${d[0]}.setPower(power);`).join('\n')}
-                    }
-                    packet.put(${str(c)}, device.getCurrentPosition());
-                    boolean moving = Math.abs(device.getCurrentPosition() - ticks) > 20;
-                    return moving && timer.seconds() < 4;
-                }
-            };
-        }`)}
-  o.push('    }');return o.join('\n')}).join('\n\n');
- const rr='com.acmerobotics.roadrunner.',hw='com.qualcomm.robotcore.hardware.',im=[];
- if(used.goTo)im.push('androidx.annotation.NonNull','','com.acmerobotics.dashboard.telemetry.TelemetryPacket');
- im.push(rr+'Action');if(used.InstantAction)im.push(rr+'InstantAction');if(vel)im.push(rr+'MinVelConstraint');if(/new ParallelAction/.test(run))im.push(rr+'ParallelAction');
- im.push(rr+'Pose2d',rr+'SequentialAction');if(used.SleepAction)im.push(rr+'SleepAction');im.push(rr+'TrajectoryActionBuilder');if(vel)im.push(rr+'TranslationalVelConstraint');
- if(/new Vector2d/.test(body))im.push(rr+'Vector2d');if(vel)im.push(rr+'VelConstraint');im.push(rr+'ftc.Actions','com.qualcomm.robotcore.eventloop.opmode.Autonomous','com.qualcomm.robotcore.eventloop.opmode.LinearOpMode');
- ['CRServo','DcMotor','DcMotorEx','DcMotorSimple'].forEach(k=>used[k]&&im.push(hw+k));if(S.systems.length)im.push(hw+'HardwareMap');if(used.Servo)im.push(hw+'Servo');if(used.goTo)im.push('com.qualcomm.robotcore.util.ElapsedTime');if(vel)im.push('','java.util.Arrays');
- const sysInit=S.systems.map(y=>`${I}${N.sys[y.id].cls} ${N.sys[y.id].v} = new ${N.sys[y.id].cls}(hardwareMap);\n`).join('');
- return`package org.firstinspires.ftc.teamcode;
+ let com=-1,prev=-1,pb='';
+ const body=S.trajs.map((t,i)=>{const b=t.br||'';if(b!=pb){prev=com;pb=b}const from=prev<0?'robot.drive.actionBuilder(START_POSE)':N.tr[prev]+'.endTrajectory().fresh()';prev=i;if(!b)com=i;
+  return`${I}TrajectoryActionBuilder ${N.tr[i]} = ${from}${t.steps.map(step).filter(Boolean).map(q=>`\n${I}        ${q}`).join('')};`}).join('\n\n');
+ const seq=(b,ind)=>{const q=[];S.trajs.forEach((t,i)=>{if((t.br||'')!=b)return;if(t.steps.length)q.push(N.tr[i]+'.build()');const a=(t.after||[]).map(call).filter(Boolean);if(t.par&&a.length>1)q.push(`new ParallelAction(\n${ind}        ${a.join(`,\n${ind}        `)})`);else q.push(...a)});return q};
+ const block=q=>q.length?`new SequentialAction(\n${I}        ${q.join(`,\n${I}        `)})`:'new SequentialAction()';
+ const has=S.trajs.some(t=>t.br),main=seq('',I+'        ');
+ let plan='';if(has){plan=`${I}Action pathA = ${block(seq('A',I+'        '))};\n\n${I}Action pathB = ${block(seq('B',I+'        '))};\n\n`;main.push(`new IfAction(() -> robot.vision.sees(${S.cond=='loading'?'loadingSideCell()':'gardenSideCell()'}), pathA, pathB)`)}
+ plan+=`${I}return ${block(main)};`;
+ const all=body+plan,consts=[...vel].map(v=>`    private static final VelConstraint VEL_${id(v)} = new TranslationalVelConstraint(${v});\n`).join('')+[...acc].map(v=>`    private static final AccelConstraint ACCEL_${id(v)} = new ProfileAccelConstraint(-${v}, ${v});\n`).join('');
+ const pose=`    private static final Pose2d START_POSE = new Pose2d(${num(S.start.x)}, ${num(S.start.y)}, ${rad(S.start.h)});\n`;
+ const build=`    private Action buildAuto() {\n${body}\n\n${plan}\n    }`;
+ if(view=='tr')return(pose+consts+'\n'+build).replace(/^ {4}/gm,'');
+ const rr='com.acmerobotics.roadrunner.',tc='org.firstinspires.ftc.teamcode.',use=k=>new RegExp('\\b'+k+'\\b').test(all+consts),im=[];
+ ['AccelConstraint','Action','ParallelAction','Pose2d','ProfileAccelConstraint','SequentialAction','SleepAction','InstantAction','TrajectoryActionBuilder','TranslationalVelConstraint','Vector2d','VelConstraint'].forEach(k=>(k=='Action'||k=='Pose2d'||use(k))&&im.push(rr+k));
+ im.push(rr+'ftc.Actions','com.qualcomm.robotcore.eventloop.opmode.Autonomous','com.qualcomm.robotcore.eventloop.opmode.LinearOpMode','',tc+'Robot');if(use('RobotConstants'))im.push(tc+'RobotConstants');im.push(tc+'subsystems.IntakeConstants');
+ const cells=[['garden','RED_AUDIENCE','BLUE_FAR'],['loading','RED_FAR','BLUE_AUDIENCE']].filter(c=>use(c[0]+'SideCell'));if(cells.length)im.push(tc+'subsystems.Vision');
+ im.push(tc+'util.Alliance');if(has)im.push(tc+'util.IfAction');im.push(tc+'util.PoseStorage');if(use('WaitUntilAction'))im.push(tc+'util.WaitUntilAction');
+ const op=(c,A)=>`    @Autonomous(name = ${str(c+' - '+(S.opts.title||N.cls))}, group = "${c}", preselectTeleOp = "Main TeleOp")
+    public static class ${c} extends ${N.cls} {
+        public ${c}() {
+            super(Alliance.${A});
+        }
+    }`;
+ return`package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 ${im.map(i=>i?`import ${i};`:'').join('\n')}
 
-@Autonomous(name = ${str(S.opts.title||N.cls)}, group = "RoadRunner")
-public class ${N.cls} extends LinearOpMode {
-${cls?cls+'\n\n':''}    @Override
+/** נוצר במתכנן המסלולים. אותן נקודות לשתי הבריתות, כמו ב-MainAuto. */
+public abstract class ${N.cls} extends LinearOpMode {
+
+${op('Red','RED')}
+
+${op('Blue','BLUE')}
+
+${pose}${consts}
+    private final Alliance alliance;
+    private Robot robot;
+
+    protected ${N.cls}(Alliance alliance) {
+        this.alliance = alliance;
+    }
+
+    @Override
     public void runOpMode() {
-${pose}${sysInit}${vel?'\n'+vel:''}
-${body}
+        // INIT: רק בנייה, שום דבר לא זז (G403)
+        robot = new Robot(hardwareMap, START_POSE);
+        Action auto = buildAuto();
 
-        // Build before start so the robot does not wait after pressing play.
-${builds}
-
-        waitForStart();
+        while (opModeInInit()) {
+            telemetry.addData("ברית", alliance);
+            telemetry.addData("CELLS שהמצלמה רואה", robot.vision.getVisibleCells());
+            telemetry.update();
+        }
         if (isStopRequested()) return;
 
-${run}
+        PoseStorage.alliance = alliance;
+        PoseStorage.poseKnown = false;
+        robot.drive.setPose(START_POSE);
+        robot.start();
+        robot.intake.setCollectPower(IntakeConstants.INTAKE_AUTO_POWER);
+
+        // withUpdates שומר על מהירות השוטר לאורך כל האוטונומי
+        Actions.runBlocking(robot.withUpdates(auto));
+
+        robot.stopAll();
+        PoseStorage.currentPose = robot.drive.getPose();
+        PoseStorage.poseKnown = true;
     }
-}
+
+${build}
+${cells.map(c=>`
+    /** ה-CELL של הברית שלנו בצד של ה-${c[0]=='garden'?'GARDEN':'LOADING ZONE'}. */
+    private Vision.Cell ${c[0]}SideCell() {
+        return alliance == Alliance.RED ? Vision.Cell.${c[1]} : Vision.Cell.${c[2]};
+    }
+`).join('')}}
 `}
-const SAMPLE=()=>({start:{x:-36,y:-62,h:90},robot:{w:14,l:15,vel:50,acc:50,dec:30,av:180,aa:180,track:13,lat:1},opts:{cls:'MyAuto',title:'My Auto'},
- systems:[{id:'s1',name:'Lift',type:'motor',hw:'lift',rev:false,hw2:'',rev2:false,pow:1,acts:[{id:'a1',name:'high',val:2400,time:1.1},{id:'a2',name:'down',val:0,time:.9}]},
-  {id:'s2',name:'Claw',type:'servo',hw:'claw',rev:false,hw2:'',rev2:false,pow:1,acts:[{id:'a3',name:'open',val:.6,time:.3},{id:'a4',name:'close',val:.2,time:.3}]}],
- trajs:[{name:'toScore',steps:[{type:'act',sys:'s1',act:'a1',mode:'time',v:.3},{type:'move',kind:'splineToLinearHeading',x:-52,y:-52,h:45,t:180,v:0}],after:[{sys:'s2',act:'a3'}],par:false},
-  {name:'toPickup',steps:[{type:'act',sys:'s1',act:'a2',mode:'time',v:.2},{type:'tangent',deg:60},{type:'move',kind:'splineToSplineHeading',x:-36,y:-26,h:180,t:90,v:0},{type:'move',kind:'splineToConstantHeading',x:-46,y:-10,t:180,v:30}],after:[{sys:'s2',act:'a4'}],par:false},
-  {name:'backToScore',steps:[{type:'tangent',deg:0},{type:'act',sys:'s1',act:'a1',mode:'disp',v:14},{type:'move',kind:'splineToLinearHeading',x:-52,y:-52,h:45,t:225,v:0},{type:'act',sys:'s2',act:'a3',mode:'stop',v:0},{type:'wait',sec:.2}],after:[],par:false}]});
+const M=(kind,x,y,h,t,slow)=>({type:'move',kind,x,y,h,t,v:slow?30:0,a:slow?15:0}),TN=deg=>({type:'tangent',deg}),AC=(act,p)=>p==null?{act}:{act,p},TR=(name,steps,after=[],br='')=>({name,steps,after,par:false,br});
+const LH='splineToLinearHeading',SH='splineToSplineHeading',PARK=(n,br)=>TR(n,[TN(270),M(LH,-44,-60,180,270,1)],[],br);
+const base=(title,cls,start,trajs)=>({v:2,start,robot:{w:18,l:18,vel:50,acc:50,dec:30,av:180,aa:180,track:11.295,lat:1},est:{spin:1.5,stop:.2,cell:3},alliance:'RED',cond:'garden',opts:{cls,title},custom:[],trajs});
+const tips=two=>{const g=two?[59,-62]:[68,-59],fy=two?-60:-62,by=two?-20:-19,fx=two?-58:-59,ex=two?-50:-47,G={x:62,y:-13,h:0};
+ return base(two?'Two Tip':'One Tip',two?'PlannedTwoTip':'PlannedOneTip',G,[
+ TR('toShoot',[{type:'act',act:'spin',p:two?1650:1680,mode:'stop',v:0},TN(180),M(LH,59,-13,0,180)],[AC('shoot',3),AC('collect')]),
+ TR('toGarden',[TN(250),M(LH,...g,0,0,!two)]),TR('gardenExit',[TN(180),M(LH,55,-59,0,180)]),TR('gardenAgain',[TN(0),M(LH,...g,0,180,two)]),
+ TR('toHiveCheck',[TN(180),M(LH,55,-13,0,0),{type:'wait',sec:2}]),
+ TR('toCloseFlower',[{type:'act',act:'shoot',p:1,mode:'stop',v:0},{type:'act',act:'collect',mode:'stop',v:0},{type:'act',act:'flowerDown',mode:'stop',v:0},TN(200),M(LH,17,fy,270,250,1)],[],'A'),
+ ...(two?[TR('closeFlowerExit',[TN(90),M(LH,17,-50,270,90)],[],'A'),TR('closeFlowerEnter',[TN(270),M(LH,17,-57,270,90)],[],'A')]:[]),
+ TR(two?'closeFlowerToShoot':'closeFlowerToFarSide',[TN(150),M(SH,-30,-34,180,150),M(SH,two?-52:-47,-13,180,105)],two?[AC('flowerUp'),AC('shoot',1)]:[],'A'),PARK('parkA','A'),
+ TR('toFarSide',[TN(180),M(SH,23,-41,180,180),M(SH,-24,-42,180,180),M(LH,-47,-10,180,115)],[AC('flowerDown'),AC('shoot',1),AC('collect')],'B'),
+ TR('toFarFlower',[M('strafeToLinearHeading',-47,by,180,0,1),M('strafeToLinearHeading',fx,by,180,0,1)],[],'B'),
+ TR('farFlowerToShoot',[TN(0),M(LH,ex,-13,180,0)],[AC('flowerUp'),AC('shoot',two?1.5:1)],'B'),PARK('parkB','B')])};
+const PRE={two:['Two Tip',()=>tips(true)],one:['One Tip',()=>tips(false)],
+ wait:['Wait For Partner',()=>base('Wait For Partner','PlannedWaitForPartner',{x:-68,y:-16,h:180},[TR('toShoot',[TN(0),M(LH,-59,-16,180,0)],[AC('seeLoading',19),AC('spin',1650)]),TR('settleAndShoot',[{type:'wait',sec:3}],[AC('shoot',1.5)]),TR('toPark',[TN(90),M(LH,-44,-62,0,90,1)])])],
+ fwd:['Forward',()=>base('Forward','PlannedForward',{x:-68,y:-16,h:180},[TR('forward',[M('lineToX',6.7,-16,180,0)])])]};
+const SAMPLE=PRE.two[1];
 /*END*/
 </script>
 <script src="app.js"></script></body></html>
