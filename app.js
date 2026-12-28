@@ -10,6 +10,13 @@ const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return nu
 const okAct=(o,a)=>ACTS[a.act]||o.custom.some(c=>c.id==a.act);
 const valid=o=>{try{if(o?.v!=2||!o.start||!o.robot||!o.est||!o.opts||!Array.isArray(o.custom)||!o.trajs?.length||o.trajs[0].br)return false;
  return o.trajs.every(t=>['','A','B'].includes(t.br||'')&&(t.after||[]).every(a=>okAct(o,a))&&t.steps.every(s=>s.type=='act'?okAct(o,s)&&MODES[s.mode]:['wait','turn','turnTo','tangent','reversed'].includes(s.type)||s.type=='move'&&KINDS[s.kind]))&&o.custom.every(c=>typeof c.code=='string')&&(simulate(o),gen(o),true)}catch{return false}};
+// Pasted project text: ignores anything around the JSON, and forces every number field to be a number.
+const NUMS=new Set('x y h t v a p sec deg w l vel acc dec av aa track lat spin stop cell turret time'.split(' '));
+const parse=text=>{try{const o=JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1),(k,v)=>NUMS.has(k)&&typeof v!='object'?(isFinite(v)?+v:0):v);return o.custom.every(c=>/^\w+$/.test(c.id))&&valid(o)?o:null}catch{return null}};
+const adopt=o=>{if(playing)stop();S=o;ui.br='A';ui.tab='path';pick(0,-1);T=0};
+// In Claude the page may only save through this capability; opened as a plain file it uses a normal download.
+const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
+const note=(m,bad)=>{$('fmsg').textContent=m;$('fmsg').className='note'+(bad?' bad':'')};
 const uid=()=>'i'+Math.random().toString(36).slice(2,9);
 const cur=()=>JSON.stringify(S);
 let saved;
@@ -67,7 +74,7 @@ function timeline(){const W=sim.total||1;$('tl').innerHTML=sim.tt.map((t,i)=>!t[
  $('warn').innerHTML=w.map(x=>`<p class="bad">${x}</p>`).join('')}
 
 /* panel */
-const F=(k,l,v,st=1)=>`<label>${l}<input type="number" step="${st}" id="f-${k.replace(/\./g,'-')}" data-k="${k}" value="${v??0}"></label>`;
+const F=(k,l,v,st=1)=>`<label>${l}<input type="number" step="${st}" id="f-${k.replace(/\./g,'-')}" data-k="${k}" value="${esc(v??0)}"></label>`;
 const X=(k,l,v)=>`<label>${l}<input class="en" dir="ltr" spellcheck="false" id="f-${k.replace(/\./g,'-')}" data-k="${k}" value="${esc(v)}"></label>`;
 const C=(k,l,v)=>`<label class="c"><input type="checkbox" id="f-${k.replace(/\./g,'-')}" data-k="${k}" ${v?'checked':''}>${l}</label>`;
 const O=(o,v)=>Object.entries(o).map(([k,t])=>`<option value="${k}" ${k==v?'selected':''}>${esc(t)}</option>`).join('');
@@ -147,7 +154,12 @@ const A={
  addaft(v){(S.trajs[v].after??=[]).push({act:'shoot',p:1.5})},delaft(v){const[t,k]=v.split(',');S.trajs[t].after.splice(k,1)},
  newcus(){S.custom.push({id:uid(),name:'פעולה '+(S.custom.length+1),code:'robot.intake.onAction()',time:0})},delcus(v){drop(S.custom.splice(+v,1)[0].id);fix()},
  copy(_,b){copy(result,b);return 1},copyjson(_,b){copy(cur(),b);return 1},
- import(){let o;try{o=JSON.parse($('json').value)}catch{}if(!valid(o)){$('jmsg').textContent='הטקסט אינו פרויקט תקין. הפרויקט הנוכחי לא השתנה.';return 1}S=o;pick(0,-1);T=0}};
+ import(){const o=parse($('json').value);if(!o){$('jmsg').textContent='הטקסט אינו פרויקט תקין. הפרויקט הנוכחי לא השתנה.';return 1}adopt(o)},
+ save(){save();return 1}};
+async function save(){const filename=(String(S.opts.title||S.opts.cls).replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'path')+'.txt',data=JSON.stringify(S,null,1);
+ if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9999);note('הקובץ '+filename+' נשלח להורדה.');return}
+ try{const d=await dl;if(!d)throw{};await d.save({filename,data});note('הקובץ '+filename+' נשמר.')}
+ catch(e){if(e?.code=='declined')note('השמירה בוטלה.');else if(e?.code=='rate_limited')note('חלון שמירה כבר פתוח, או שהיו יותר מדי ניסיונות. חכה רגע ונסה שוב.',1);else note('אי אפשר לשמור קובץ כאן. בלשונית "רובוט" לחץ "העתק" והדבק את הטקסט בקובץ txt.',1)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(!A[a](b.dataset.v,b)&&a!='play'&&a!='undo'&&a!='redo'){commit();all()}});
 $('kind').addEventListener('change',e=>{ui.kind=e.target.value});
 $('preset').addEventListener('change',e=>{const v=e.target.value,o=S;if(!v)return;const n=v=='new'?base('My Auto','PlannedAuto',{x:62,y:-13,h:0},[TR('traj1',[])]):PRE[v][1]();S={...n,robot:o.robot,est:o.est,alliance:o.alliance,custom:o.custom};if(playing)stop();ui.br='A';pick(0,-1);T=0;commit();all()});

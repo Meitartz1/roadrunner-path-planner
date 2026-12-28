@@ -62,7 +62,7 @@ footer{padding-block:20px 40px;font-size:14px;color:var(--mut)}
 @media(max-width:480px){.act{grid-template-columns:repeat(2,minmax(0,1fr))}.pan{padding:10px}}
 </style></head><body>
 <header><h1>מתכנן מסלולי BIOBUZZ</h1>
-<div class="row"><button id="undo" data-a="undo">בטל</button><button id="redo" data-a="redo">בצע שוב</button><select id="alli" data-k="alliance" aria-label="ברית" style="width:auto"><option value="RED">ברית אדומה</option><option value="BLUE">ברית כחולה</option></select><select id="preset" aria-label="טען מסלול" style="width:auto"></select></div></header>
+<div class="row"><button id="undo" data-a="undo">בטל</button><button id="redo" data-a="redo">בצע שוב</button><button data-a="save">ייצא לקובץ</button><select id="alli" data-k="alliance" aria-label="ברית" style="width:auto"><option value="RED">ברית אדומה</option><option value="BLUE">ברית כחולה</option></select><select id="preset" aria-label="טען מסלול" style="width:auto"></select></div><p id="fmsg" class="note" role="status" style="flex-basis:100%;margin:0"></p></header>
 <main>
 <section class="pan" aria-label="מגרש">
  <div class="row"><span class="row" id="tools"></span><select id="kind" aria-label="סוג תנועה"></select></div>
