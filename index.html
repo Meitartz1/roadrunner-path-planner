@@ -171,17 +171,23 @@ const shotTable=S=>{const f=t=>[...String(t||'').matchAll(/([\d.]+)\s*[:,]\s*([\
 const shotVel=(S,d)=>{const t=shotTable(S),i=t.findIndex(q=>q[0]>=d);if(i<0)return t.at(-1)[1];if(!i)return t[0][1];const[a,b]=[t[i-1],t[i]];return a[1]+(d-a[0])/(b[0]-a[0])*(b[1]-a[1])};
 // Distance and robot-relative angle from the turret pivot to the nearest CELL. 0 = toward the intake.
 const aim=p=>{const x=p[0]+cos(p[2])*PIVOT,y=p[1]+sin(p[2])*PIVOT,cx=x>=0?CELL[0]:-CELL[0];return{x,y,cx,dist:hypot(cx-x,CELL[1]-y),ang:wrap(atan2(CELL[1]-y,cx-x)-p[2])/D}};
-const turretAt=(S,p)=>S.robot.turret=='track'?max(-TURRET_MAX,min(TURRET_MAX,aim(p).ang)):0;
+const tracks=S=>S.robot.aim!='fwd',TURRET_WAIT=2;
+// Same choice as Turret.setTargetDegrees: a target in the dead zone parks the turret at the limit nearer to it now.
+const turretGoal=(p,now)=>{const a=aim(p).ang;return abs(a)<=TURRET_MAX?a:now+TURRET_MAX<TURRET_MAX-now?-TURRET_MAX:TURRET_MAX};
 const isShot=a=>a=='shoot'||a=='shootRaw';
 // Where each shot happens, and for each prepareShot the shot that follows it. Before a split, path A wins, as in MainAuto.
 function shotPlan(S){const P={};if(!S.trajs.some(t=>[...t.steps,...t.after||[]].some(m=>isShot(m.act)||m.act=='prep')))return P;
- for(const v of S.trajs.some(t=>t.br)?['A','B']:['A']){const o=run(S,v,{}),E=o.ev.map((e,i)=>[e,i]).sort((a,b)=>a[0].t0-b[0].t0||a[1]-b[1]).map(e=>e[0]);
+ for(const v of S.trajs.some(t=>t.br)?['A','B']:['A']){const o=run(S,v,{dry:true}),E=o.ev.map((e,i)=>[e,i]).sort((a,b)=>a[0].t0-b[0].t0||a[1]-b[1]).map(e=>e[0]);
   E.forEach((e,i)=>{const n=isShot(e.act)?e:e.act=='prep'?E.slice(i+1).find(q=>isShot(q.act)):null;if(n)P[e.key]??=o.pose(n.t0)})}
  return P}
 const simulate=(S,view='A')=>run(S,view,shotPlan(S));
 function run(S,view,plan){
  const R=S.robot,out={drive:[],ev:[],draw:[],err:{},info:{},ends:[],starts:[],tt:[]};
- let x=S.start.x,y=S.start.y,h=S.start.h*D,T=0,last=h,spun=null,fork=null,br='',drive=out.drive,evs=out.ev;
+ let x=S.start.x,y=S.start.y,h=S.start.h*D,T=0,last=h,spun=null,fork=null,br='',drive=out.drive,evs=out.ev,tu={t:0,a:0};
+ const rate=+S.est.turret||196,poseIn=(d,t)=>{let q=d[0];for(const e of d)if(e.t0<=t)q=e;else break;return q?q.pose(min(q.dur,t-q.t0)):[x,y,h]};
+ const slew=(u,p,dt)=>{const g=turretGoal(p,u.a);return{t:u.t+dt,a:u.a+max(-rate*dt,min(rate*dt,g-u.a))}};
+ // How long a shot at time t waits for the turret. Infinity = the CELL stays out of reach.
+ const turretWait=t=>{if(!tracks(S)||plan.dry)return 0;while(tu.t+.04<=t)tu=slew(tu,poseIn(drive,tu.t),.04);const p=poseIn(drive,t),a=aim(p).ang;if(abs(a)>TURRET_MAX)return Infinity;const w=max(0,abs(a-tu.a)-1.5)/rate;return w>TURRET_WAIT?Infinity:w};
  const fin=()=>{if(br==''||br==view){out.total=T;out.final=[x,y,h]}};
  // spun = shooter target and when it gets there; a change of speed takes its share of the full spin-up time.
  const speed=(v,t)=>{const e=S.est.spin;if(!spun)spun={v,at:t+e};else{const d=abs(v-spun.v);spun={v,at:d>VEL_TOL?max(t,spun.at)+e*d/max(v,spun.v):spun.at}}};
@@ -189,17 +195,16 @@ function run(S,view,plan){
  const dur=(m,t)=>{const p=max(0,+(m.p??ACTS[m.act]?.[4])||0),e=S.est,rdy=()=>min(SPIN_TIMEOUT,max(0,spun.at-t)),q=plan[m.key],a=q&&aim(q);
   if(a&&m.act!='shootRaw')out.info[m.key]=`מרחק ${a.dist.toFixed(1)} אינץ', מהירות ${Math.round(shotVel(S,a.dist))} ticks לשנייה לפי הטבלה.`;
   switch(m.act){
-   case'shoot':speed(a?shotVel(S,a.dist):1680,t);return rdy()+e.stop+p;
-   case'shootRaw':if(!spun)speed(1680,t);return rdy()+e.stop+p;
+   case'shoot':case'shootRaw':{const w=turretWait(t);if(w==Infinity){m.skip=true;return TURRET_WAIT}t+=w;if(m.act=='shoot')speed(a?shotVel(S,a.dist):1680,t);else if(!spun)speed(1680,t);return w+rdy()+e.stop+p}
    case'prep':if(a)speed(shotVel(S,a.dist),t);else out.err[m.key]='אין ירי אחרי ההכנה הזו. הוסף ירי, או מחק אותה.';return 0;
    case'spin':speed(p,t);return 0;case'ready':return spun?rdy():SPIN_TIMEOUT;case'spinOff':spun=null;return 0;case'seeGarden':case'seeLoading':return min(p,e.cell)}
   return +custom(S,m.act)?.time||0};
  S.trajs.forEach((tr,ti)=>{
-  const nb=tr.br||'';if(nb&&nb!=br){fork??={x,y,h,last,T,spun};({x,y,h,last,T,spun}=fork);br=nb;[drive,evs]=nb==view?[out.drive,out.ev]:[[],[]]}
+  const nb=tr.br||'';if(nb&&nb!=br){fork??={x,y,h,last,T,spun,tu};({x,y,h,last,T,spun,tu}=fork);br=nb;[drive,evs]=nb==view?[out.drive,out.ev]:[[],[]]}
   let tan=last,segs=[],marks=[],brk=false,brkI=0,endT=T;const ends=[],t0=T;
   out.starts.push({x,y,h,tan});
   const fail=(i,m)=>out.err[ti+'-'+i]=m;
-  const event=(t,m)=>{const d=dur(m,t);evs.push({t0:t,dur:d,name:actLabel(S,m),act:m.act,p:m.p,ti,key:m.key});endT=max(endT,t+d);return d};
+  const event=(t,m)=>{const d=dur(m,t);evs.push({t0:t,dur:d,name:actLabel(S,m),act:m.act,p:m.p,ti,key:m.key,skip:m.skip});endT=max(endT,t+d);return d};
   const hold=d=>{if(d>0)drive.push({t0:T,dur:d,ti,pose:(p=>()=>p)([x,y,h])});T+=d};
   const end=()=>{
    if(!segs.length){marks.forEach(m=>fail(m.i,'afterDisp חייב לבוא לפני תנועה באותו מקטע'));marks=[];return}
@@ -241,10 +246,13 @@ function run(S,view,plan){
   const af=(tr.after||[]).map((a,k)=>({...a,key:ti+'-a'+k}));if(tr.par)hold(max(0,...af.map(a=>event(T,a))));else af.forEach(a=>hold(event(T,a)));
   out.ends.push(ends);out.tt.push([t0,T,br==''||br==view]);fin()});
  out.pose=t=>{const d=out.drive;if(!d.length)return[S.start.x,S.start.y,S.start.h*D];let q=d[0];for(const e of d)if(e.t0<=t)q=e;else break;return q.pose(min(q.dur,t-q.t0))};
- out.shots=out.ev.filter(e=>isShot(e.act)).map(e=>{const p=out.pose(e.t0),a=aim(p);return{t:e.t0,act:e.act,dist:a.dist,off:abs(a.ang-turretAt(S,p))}});
+ if(plan.dry)return out;
+ const tl=[0];if(tracks(S))for(let u={t:0,a:0};u.t<out.total;){u=slew(u,out.pose(u.t),.04);tl.push(u.a)}
+ out.turret=t=>{const i=min(tl.length-1,max(0,t/.04)),k=Math.floor(i);return tl[k]+(tl[min(k+1,tl.length-1)]-tl[k])*(i-k)};
+ out.shots=out.ev.filter(e=>isShot(e.act)).map(e=>{const a=aim(out.pose(e.t0));return{t:e.t0,act:e.act,dist:a.dist,bad:tracks(S)?!!e.skip:abs(a.ang)>8}});
  return out}
 /*GEN*/
-const RES=new Set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield robot alliance routine autoTimer startPose auto pathA pathB hardwareMap telemetry gamepad1 gamepad2 time Action Actions Alliance Autonomous LinearOpMode Robot RobotConstants IntakeConstants PoseStorage IfAction WaitUntilAction Vision Pose2d Vector2d SequentialAction ParallelAction TrajectoryActionBuilder VelConstraint AccelConstraint TranslationalVelConstraint ProfileAccelConstraint Red Blue MainAuto Object String Math Override'.split(' '));
+const RES=new Set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield robot alliance routine autoTimer startPose auto pathA pathB hardwareMap telemetry gamepad1 gamepad2 time Action Actions Alliance HiveAim hiveAim Autonomous LinearOpMode Robot RobotConstants IntakeConstants PoseStorage IfAction WaitUntilAction Vision Pose2d Vector2d SequentialAction ParallelAction TrajectoryActionBuilder VelConstraint AccelConstraint TranslationalVelConstraint ProfileAccelConstraint Red Blue MainAuto Object String Math Override'.split(' '));
 const num=v=>String(+(+v||0).toFixed(3)).replace(/^-0$/,'0'),rad=v=>`Math.toRadians(${num(v)})`,cap=s=>s[0].toUpperCase()+s.slice(1),low=s=>s[0].toLowerCase()+s.slice(1);
 const ident=(s,f)=>{s=String(s||'').trim().replace(/[\s-]+(\w)/g,(_,c)=>c.toUpperCase()).replace(/\W/g,'');return !s?f:/^\d/.test(s)?'_'+s:s};
 const uniq=(set,n)=>{let r=n,i=2;while(set.has(r)||RES.has(r))r=n+i++;set.add(r);return r};
@@ -252,8 +260,8 @@ const str=s=>JSON.stringify(String(s||'').replace(/[\r\n]/g,' '));
 function names(S){const vars=new Set;return{cls:uniq(new Set,cap(ident(S.opts.cls,'PlannedAuto'))),tr:S.trajs.map((t,i)=>{const n=low(ident(t.name,'traj'+(i+1)));let r=n,k=2;while(vars.has(r)||vars.has(r+'Action')||RES.has(r))r=n+k++;vars.add(r);vars.add(r+'Action');return r})}}
 // The routine alone: start pose, constraints and buildAuto(). weave() places it inside the team's files.
 function gen(S){
- const N=names(S),I='        ',vel=new Set,acc=new Set,id=v=>num(v).replace('.','_');
- const plan0=shotPlan(S),call=(a,key)=>{if(a.act=='prep'){const p=plan0[key];return p?ACTS.prep[2](`new Pose2d(${num(p[0])}, ${num(p[1])}, ${rad(wrap(p[2])/D)})`):null}if(ACTS[a.act])return ACTS[a.act][2](num(max(0,a.p??ACTS[a.act][4]??0)));return custom(S,a.act)?.code.trim().replace(/;+$/,'')||null};
+ let aimed=false;const N=names(S),I='        ',vel=new Set,acc=new Set,id=v=>num(v).replace('.','_');
+ const plan0=shotPlan(S),call=(a,key)=>{if(a.act=='prep'){const p=plan0[key];return p?ACTS.prep[2](`new Pose2d(${num(p[0])}, ${num(p[1])}, ${rad(wrap(p[2])/D)})`):null}if(ACTS[a.act]){const c=ACTS[a.act][2](num(max(0,a.p??ACTS[a.act][4]??0)));return isShot(a.act)&&tracks(S)?(aimed=true,`buildAutoAimed(${c})`):c}return custom(S,a.act)?.code.trim().replace(/;+$/,'')||null};
  const step=(s,key)=>{
   if(s.type=='move'){const f=KINDS[s.kind][3],p=[];
    if(f.startsWith('xy'))p.push(f=='xyht'?`new Pose2d(${num(s.x)}, ${num(s.y)}, ${rad(s.h)})`:`new Vector2d(${num(s.x)}, ${num(s.y)})`);else p.push(num(f[0]=='x'?s.x:s.y));
@@ -270,14 +278,34 @@ function gen(S){
  const block=q=>q.length?`new SequentialAction(\n${I}        ${q.join(`,\n${I}        `)})`:'new SequentialAction()';
  const has=S.trajs.some(t=>t.br),main=seq('',I+'        ');
  let plan='';if(has){plan=`${I}Action pathA = ${block(seq('A',I+'        '))};\n\n${I}Action pathB = ${block(seq('B',I+'        '))};\n\n`;main.push(`new IfAction(() -> robot.vision.sees(${S.cond=='loading'?'loadingSideCell()':'gardenSideCell()'}), pathA, pathB)`)}
- plan+=`${I}return ${block(main)};`;
+ plan+=tracks(S)?`${I}return buildAutoTracking(${block(main)});`:`${I}return ${block(main)};`;
  const all=body+plan,consts=[...vel].map(v=>`    private static final VelConstraint VEL_${id(v)} = new TranslationalVelConstraint(${v});\n`).join('')+[...acc].map(v=>`    private static final AccelConstraint ACCEL_${id(v)} = new ProfileAccelConstraint(-${v}, ${v});\n`).join('');
  const pose=`    private static final Pose2d START_POSE = new Pose2d(${num(S.start.x)}, ${num(S.start.y)}, ${rad(S.start.h)});\n`;
- const build=`    private Action buildAuto() {\n${body}\n\n${plan}\n    }`;
+ const build=`    private Action buildAuto() {\n${body}\n\n${plan}\n    }`+(tracks(S)?`
+
+    /** מסובב את הצריח אל ה-CELL הקרוב בכל סיבוב של הלולאה, לאורך כל המסלול. */
+    private Action buildAutoTracking(Action action) {
+        HiveAim hiveAim = new HiveAim();
+        return packet -> {
+            robot.drive.update(); // המיקום ומהירות הסיבוב, גם כשהרובוט עומד
+            hiveAim.aim(robot.turret, alliance, robot.drive.getPose(), robot.drive.getHeadingVelocity());
+            robot.turret.update();
+            return action.run(packet);
+        };
+    }`:'')+(aimed?`
+
+    /** מחכה עד ${TURRET_WAIT} שניות שהצריח יהיה מכוון, ואז יורה. אם הוא רחוק מהכיוון או בתקלה, מדלג על הירי. */
+    private Action buildAutoAimed(Action shot) {
+        return new SequentialAction(
+                new WaitUntilAction(() -> robot.turret.isOnTarget(), ${TURRET_WAIT}),
+                new IfAction(() -> robot.turret.isReachable() && !robot.turret.hasFault()
+                        && Math.abs(robot.turret.getTargetDegrees() - robot.turret.getDegrees()) <= 5,
+                        shot, new SequentialAction()));
+    }`:'');
  return(pose+consts+'\n'+build).replace(/^ {4}/gm,'');
 }
 const routine=S=>{const c=cap(ident(S.opts.cls,'PlannedAuto')),e=c.replace(/([a-z0-9])([A-Z])/g,'$1_$2').replace(/([A-Z])([A-Z][a-z])/g,'$1_$2').toUpperCase();return{cls:c,fn:low(c),e}};
-function mainBlock(S){const R=routine(S);return gen(S).replace(/\bSTART_POSE\b/g,'START_'+R.e).replace(/\b(VEL|ACCEL)_(\d\w*)/g,R.e+'_$1_$2').replace('private Action buildAuto()',`private Action ${R.fn}()`)
+function mainBlock(S){const R=routine(S);return gen(S).replace(/\bSTART_POSE\b/g,'START_'+R.e).replace(/\b(VEL|ACCEL)_(\d\w*)/g,R.e+'_$1_$2').replace(/\bbuildAuto(?=\(|Aimed\(|Tracking\()/g,R.fn)
  .replace(/\bgardenSideCell\(\)/g,'forAlliance(Vision.Cell.RED_AUDIENCE)').replace(/\bloadingSideCell\(\)/g,'forAlliance(Vision.Cell.RED_FAR)')}
 function autoBlock(S,file){const R=routine(S),c=file=='red'?'Red':'Blue';return`@Autonomous(name = ${str(c+' - '+(S.opts.title||R.cls))}, group = "${c}", preselectTeleOp = "Main TeleOp")
 public static class ${R.cls} extends MainAuto {
@@ -315,21 +343,22 @@ function weave(S,file,src){
 const M=(kind,x,y,h,t,slow)=>({type:'move',kind,x,y,h,t,v:slow?30:0,a:slow?15:0}),TN=deg=>({type:'tangent',deg}),AC=(act,p)=>p==null?{act}:{act,p},TR=(name,steps,after=[],br='')=>({name,steps,after,par:false,br});
 const LH='splineToLinearHeading',SH='splineToSplineHeading',PARK=(n,br)=>TR(n,[TN(270),M(LH,-44,-60,180,270,1)],[],br);
 const PREP={type:'act',act:'prep',mode:'stop',v:0};
-const base=(title,cls,start,trajs)=>({v:2,start,robot:{w:18,l:18,vel:50,acc:50,dec:30,av:180,aa:180,track:11.295,lat:1,turret:'fwd'},est:{spin:1.5,stop:.2,cell:3,table:SHOT_TABLE},alliance:'RED',cond:'garden',opts:{cls,title},custom:[],trajs});
+const base=(title,cls,start,trajs)=>({v:2,start,robot:{w:18,l:18,vel:50,acc:50,dec:30,av:180,aa:180,track:11.295,lat:1,aim:'track'},est:{spin:1.5,stop:.2,cell:3,turret:196,table:SHOT_TABLE},alliance:'RED',cond:'garden',opts:{cls,title},custom:[],trajs});
+// Every shot is taken 35 degrees off, because the CELL straight behind the robot is outside the turret's range.
 const tips=two=>{const g=two?[59,-62]:[68,-59],fy=two?-60:-62,by=two?-20:-19,fx=two?-58:-59,ex=two?-50:-47,G={x:62,y:-13,h:0};
- return base(two?'Two Tip':'One Tip',two?'PlannedTwoTip':'PlannedOneTip',G,[
- TR('toShoot',[PREP,TN(180),M(LH,59,-13,0,180)],[AC('shoot',3),AC('prep'),AC('collect')]),
+ return base(two?'Two Tip Turret':'One Tip Turret',two?'PlannedTwoTip':'PlannedOneTip',G,[
+ TR('toShoot',[PREP,TN(180),M(LH,55,-13,35,180)],[AC('shoot',3),AC('prep'),AC('collect')]),
  TR('toGarden',[TN(250),M(LH,...g,0,0,!two)]),TR('gardenExit',[TN(180),M(LH,55,-59,0,180)]),TR('gardenAgain',[TN(0),M(LH,...g,0,180,two)]),
- TR('toHiveCheck',[TN(180),M(LH,55,-13,0,0),{type:'wait',sec:2}]),
+ TR('toHiveCheck',[TN(180),M(LH,55,-13,35,0),{type:'wait',sec:2}]),
  TR('toCloseFlower',[{type:'act',act:'shoot',p:1,mode:'stop',v:0},{type:'act',act:'collect',mode:'stop',v:0},{type:'act',act:'flowerDown',mode:'stop',v:0},...(two?[PREP]:[]),TN(200),M(LH,17,fy,270,250,1)],[],'A'),
  ...(two?[TR('closeFlowerExit',[TN(90),M(LH,17,-50,270,90)],[],'A'),TR('closeFlowerEnter',[TN(270),M(LH,17,-57,270,90)],[],'A')]:[]),
- TR(two?'closeFlowerToShoot':'closeFlowerToFarSide',[TN(150),M(SH,-30,-34,180,150),M(SH,two?-52:-47,-13,180,105)],two?[AC('flowerUp'),AC('shoot',1)]:[],'A'),PARK('parkA','A'),
- TR('toFarSide',[PREP,TN(180),M(SH,23,-41,180,180),M(SH,-24,-42,180,180),M(LH,-47,-10,180,115)],[AC('flowerDown'),AC('shoot',1),AC('collect'),AC('prep')],'B'),
+ TR(two?'closeFlowerToShoot':'closeFlowerToFarSide',[TN(150),M(SH,-30,-34,180,150),M(SH,two?-52:-47,-13,two?145:180,105)],two?[AC('flowerUp'),AC('shoot',1)]:[],'A'),PARK('parkA','A'),
+ TR('toFarSide',[PREP,TN(180),M(SH,23,-41,180,180),M(SH,-24,-42,180,180),M(LH,-47,-13,145,115)],[AC('flowerDown'),AC('shoot',1),AC('collect'),AC('prep')],'B'),
  TR('toFarFlower',[M('strafeToLinearHeading',-47,by,180,0,1),M('strafeToLinearHeading',fx,by,180,0,1)],[],'B'),
- TR('farFlowerToShoot',[TN(0),M(LH,ex,-13,180,0)],[AC('flowerUp'),AC('shoot',two?1.5:1)],'B'),PARK('parkB','B')])};
+ TR('farFlowerToShoot',[TN(0),M(LH,ex,-13,145,0)],[AC('flowerUp'),AC('shoot',two?1.5:1)],'B'),PARK('parkB','B')])};
 const PRE={two:['Two Tip',()=>tips(true)],one:['One Tip',()=>tips(false)],
- wait:['Wait For Partner',()=>base('Wait For Partner','PlannedWaitForPartner',{x:-68,y:-16,h:180},[TR('toShoot',[TN(0),M(LH,-59,-16,180,0)],[AC('seeLoading',19),AC('prep')]),TR('settleAndShoot',[{type:'wait',sec:3}],[AC('shoot',1.5)]),TR('toPark',[TN(90),M(LH,-44,-62,0,90,1)])])],
- fwd:['Forward',()=>base('Forward','PlannedForward',{x:-68,y:-16,h:180},[TR('forward',[M('lineToX',6.7,-16,180,0)])])]};
+ wait:['Wait For Partner',()=>base('Wait For Partner Turret','PlannedWaitForPartner',{x:-68,y:-16,h:180},[TR('toShoot',[TN(0),M(LH,-55,-16,145,0)],[AC('seeLoading',19),AC('prep')]),TR('settleAndShoot',[{type:'wait',sec:3}],[AC('shoot',1.5)]),TR('toPark',[TN(90),M(LH,-44,-62,0,90,1)])])],
+ fwd:['Forward',()=>base('Forward Planned','PlannedForward',{x:-68,y:-16,h:180},[TR('forward',[M('lineToX',6.7,-16,180,0)])])]};
 const SAMPLE=PRE.two[1];
 /*END*/
 </script>
