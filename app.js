@@ -5,7 +5,7 @@ const COL=['#ff7a3d','#4cc3ff','#ffd84a','#ff86d0','#a9e34b','#c3a6ff'],col=i=>C
 const MODES={stop:'עצור והפעל',time:'אחרי זמן (שניות)',disp:"אחרי מרחק (אינץ')"};
 const TOOLS={sel:'בחירה וגרירה',add:'הוסף נקודה',pen:'ציור חופשי'};
 const FKEY='biobuzz-files';let files={};try{files=JSON.parse(localStorage.getItem(FKEY))||{}}catch{}
-let result='',shown='',S,sim,ui={tab:'path',tool:'add',kind:'splineToConstantHeading',view:'main',br:'A',t:0,i:-1,snap:true},past=[],future=[],T=0,playing=0,stroke=null,drag=null;
+let stops=[],result='',shown='',S,sim,ui={tab:'path',tool:'add',kind:'splineToConstantHeading',view:'main',br:'A',t:0,i:-1,snap:true},past=[],future=[],T=0,playing=0,stroke=null,drag=null;
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
 const okAct=(o,a)=>ACTS[a.act]||o.custom.some(c=>c.id==a.act);
 const valid=o=>{try{if(o?.v!=2||!o.start||!o.robot||!o.est||!o.opts||!Array.isArray(o.custom)||!o.trajs?.length||o.trajs[0].br)return false;
@@ -46,6 +46,7 @@ function field(){
  sim.draw.forEach(d=>o+=`<polyline ${sim.tt[d.ti][2]?'':'stroke-dasharray="2 2"'} points="${d.pts.map(p=>pt(...p)).join(' ')}" fill="none" stroke="${col(d.ti)}" stroke-width="${d.ti==ui.t?1.5:1}" stroke-linecap="round" stroke-linejoin="round" ${d.ti==ui.t?'':'opacity=".7"'}/>`);
  sim.ev.forEach(e=>{const p=sim.pose(e.t0);o+=`<circle cx="${p[0]}" cy="${-p[1]}" r="1.1" fill="#fff" stroke="#111" stroke-width=".4"><title>${esc(e.name)}</title></circle>`});
  S.trajs.forEach((t,ti)=>t.steps.forEach((s,i)=>{if(s.type!='move'||!sim.tt[ti][2])return;const e=sim.ends[ti][i],on=ti==ui.t&&i==ui.i;o+=`<circle class="h" data-t="${ti}" data-i="${i}" cx="${e.x}" cy="${-e.y}" r="${on?2.8:2}" fill="${on?'#fff':col(ti)}" stroke="#111" stroke-width=".5"/><circle class="h" data-t="${ti}" data-i="${i}" cx="${e.x}" cy="${-e.y}" r="4" fill="transparent"/>`}));
+ stops.filter(q=>q.fix).forEach(q=>o+=`<rect x="${q.x-3.6}" y="${-q.y-3.6}" width="7.2" height="7.2" fill="none" stroke="#ff4b4b" stroke-width="1.2" pointer-events="none"><title>עצירה שאפשר לבטל</title></rect>`);
  const b=S.start,so=ui.t==0&&ui.i<0;
  o+=robotAt(b.x,b.y,b.h*D,'fill="none" stroke="#fff" stroke-width=".6" stroke-dasharray="2 1.2"')+`<circle class="h" data-t="0" data-i="-1" cx="${b.x}" cy="${-b.y}" r="3" fill="${so?'#fff':'#111'}" stroke="#fff" stroke-width=".7"/>`;
  if(so)o+=handle(b.x,b.y,b.h*D,'h','#fff');
@@ -71,7 +72,11 @@ function timeline(){const W=sim.total||1;$('tl').innerHTML=sim.tt.map((t,i)=>!t[
  if(!track&&(S.trajs.some(t=>t.br)||sim.ev.some(e=>/^see/.test(e.act))))w.push('המצלמה מותקנת על הצריח, ולכן גם היא פונה קדימה. בדוק שהיא רואה את ה-HIVE כשהקוד מחפש CELL.');
  if(far.length)w.push(`המרחק בירי בשניות ${at(far)} מחוץ לטבלת הירי. השוטר יקבל את המהירות של קצה הטבלה.`);
  for(let t=0;t<=sim.total;t+=.05){const p=sim.pose(t),ex=abs(cos(p[2]))*R.l/2+abs(sin(p[2]))*R.w/2,ey=abs(sin(p[2]))*R.l/2+abs(cos(p[2]))*R.w/2;if(abs(p[0])+ex>72.5||abs(p[1])+ey>72.5){w.push(`הרובוט חורג מגבול המגרש בשנייה ${t.toFixed(1)}. בדוק את הנקודה ואת מידות הרובוט.`);break}}
- $('warn').innerHTML=w.map(x=>`<p class="bad">${x}</p>`).join('')}
+ $('warn').innerHTML=w.map(x=>`<p class="bad">${x}</p>`).join('');stopList()}
+// Every stop between two drives: the ones that can be driven through first, with a button; the rest folded.
+function stopList(){const f=stops.filter(q=>q.fix),n=stops.filter(q=>!q.fix),open=$('stops').querySelector('details')?.open,
+  li=q=>`<div class="sp"><p><b>שנייה ${q.t.toFixed(1)}, סוף <bdi>${esc(S.trajs[q.a.ti].name)}</bdi> צעד ${q.a.i+1}</b></p><p>${esc(q.why)}</p><p class="note">${esc(q.how)}</p>${q.fix?`<button data-a="fix" data-v="${stops.indexOf(q)}">תקן את העצירה</button>`:''}</div>`;
+ $('stops').innerHTML=(f.length?`<h2>עצירות שאפשר לבטל (${f.length})</h2><p class="note">מסומנות בריבוע אדום על המגרש. התיקון משנה מעט את צורת המסלול, אז בדוק אותו אחר כך.</p>${f.length>1?'<button class="pri" data-a="fixall" style="margin-bottom:10px">תקן את כולן</button>':''}${f.map(li).join('')}`:'')+(n.length?`<details ${open?'open':''}><summary>עצירות שצריך (${n.length})</summary>${n.map(li).join('')}</details>`:'')}
 
 /* panel */
 const F=(k,l,v,st=1)=>`<label>${l}<input type="number" step="${st}" id="f-${k.replace(/\./g,'-')}" data-k="${k}" value="${esc(v??0)}"></label>`;
@@ -130,7 +135,7 @@ function code(){const p=$('out'),a=p.scrollTop,b=p.scrollLeft,v=ui.view,f=FILES[
 $('src').addEventListener('input',e=>{files[ui.view]=e.target.value;try{localStorage.setItem(FKEY,JSON.stringify(files))}catch{}code();jump()});
 // Scrolls the output to the added routine.
 function jump(){const p=$('out'),w=document.createTreeWalker(p,4);let n;while(n=w.nextNode())if(n.data.includes('>>> מתכנן המסלולים: '+routine(S).e)){const r=document.createRange();r.selectNode(n);p.scrollTop+=r.getBoundingClientRect().top-p.getBoundingClientRect().top-12;return}}
-const calc=()=>{sim=simulate(S,ui.br);T=min(T,sim.total)};
+const calc=()=>{sim=simulate(S,ui.br);stops=findStops(S,sim);T=min(T,sim.total)};
 const draw=()=>{calc();field();timeline();code()};
 const all=()=>{draw();panel();tools();buttons()};
 
@@ -155,7 +160,21 @@ const A={
  newcus(){S.custom.push({id:uid(),name:'פעולה '+(S.custom.length+1),code:'robot.intake.onAction()',time:0})},delcus(v){drop(S.custom.splice(+v,1)[0].id);fix()},
  copy(_,b){copy(result,b);return 1},copyjson(_,b){copy(cur(),b);return 1},
  import(){const o=parse($('json').value);if(!o){$('jmsg').textContent='הטקסט אינו פרויקט תקין. הפרויקט הנוכחי לא השתנה.';return 1}adopt(o)},
- save(){save();return 1}};
+ save(){save();return 1},open(){$('file').value='';$('file').click();return 1},
+ fix(v){const r=fixStop(S,ui.br,stops[v]);if(!r){note('לא הצלחתי לבטל את העצירה הזו לבד. שנה את הנקודות ידנית לפי ההסבר.',1);return 1}S=r;pick(0,-1);note('העצירה בוטלה. "בטל" מחזיר את המסלול הקודם.')},
+ fixall(){let n=0;for(let g=0;g<60;g++){const q=findStops(S,simulate(S,ui.br)).filter(q=>q.fix);let r=null;for(const x of q)if(r=fixStop(S,ui.br,x))break;if(!r)break;S=r;n++}
+  if(!n){note('לא הצלחתי לבטל את העצירות לבד. שנה את הנקודות ידנית לפי ההסבר.',1);return 1}pick(0,-1);const left=findStops(S,simulate(S,ui.br)).filter(q=>q.fix).length;note(`${n} עצירות בוטלו.${left?` ${left} נשארו לתיקון ידני.`:''} "בטל" מחזיר את המסלול הקודם.`)},
+ take(v){take(v)}};
+// Opens a file this planner exported, a MainAuto.java, or a saved project text.
+let picked=null;
+function take(name){const f=picked;$('pickr').hidden=true;let r;try{r=fromJava(f.java,name,S,f.many?null:f.title);if(!valid(r.S))throw Error('הקוד לא יוצר מסלול תקין')}catch(e){note(`לא הצלחתי לייבא את ${f.name}. ${/[\u0590-\u05ff]/.test(e.message)?e.message:'הקוד שונה ממה שהמתכנן יודע לקרוא.'} המסלול הנוכחי לא השתנה.`,1);return}
+ adopt(r.S);note(`${f.name} נטען. "בטל" מחזיר את המסלול הקודם. ${r.notes.join(' ')}`)}
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('pickr').hidden=true;let t='';try{if(f.size<5e6)t=await f.text()}catch{}
+ const o=/^\ufeff?\s*\{/.test(t)?parse(t):null;if(o){adopt(o);commit();all();note(f.name+' נטען. "בטל" מחזיר את המסלול הקודם.');return}
+ let j=null;try{j=javaRoutines(t)}catch{}
+ if(!j?.names.length){note(`לא מצאתי מסלול בקובץ ${f.name}. המסלול הנוכחי לא השתנה.`,1);return}
+ picked={java:j,name:f.name,title:f.name.replace(/\.[^.]*$/,'').replace(/ \(\d+\)$/,''),many:j.names.length>1};
+ if(picked.many){note('יש כמה מסלולים בקובץ. איזה לטעון?');$('pickr').innerHTML=j.names.map(n=>`<button data-a="take" data-v="${n}"><bdi>${n}</bdi></button>`).join('');$('pickr').hidden=false}else{take(j.names[0]);commit();all()}});
 // Exports the routine's Java alone, as the code panel shows it before a file is pasted.
 async function save(){const filename=(String(S.opts.title||S.opts.cls).replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'path')+'.txt',data=mainBlock(S)+'\n';
  if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9999);note('הקובץ '+filename+' נשלח להורדה.');return}

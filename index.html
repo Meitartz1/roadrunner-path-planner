@@ -57,12 +57,13 @@ label input,label select{color:var(--ink);font-size:16px}
 #code{grid-column:1/-1}pre{direction:ltr;text-align:left;margin:12px 0 0;padding:16px;border-radius:6px;background:#1b1d20;color:#e8e8e4;font-size:14px;line-height:1.55;overflow:auto;max-height:620px}
 pre .k{color:#ff9b6b}pre .s{color:#b8d977}pre .n{color:#7fd0ff}pre .m{color:#9a9ea6}
 #warn p{margin:4px 0}textarea{width:100%;min-height:120px;direction:ltr;font:13px 'JetBrains Mono',monospace}
+#stops h2{font-size:17px;margin:14px 0 4px}#stops .sp{padding:10px 0;border-top:1px dashed #cfd2d6}#stops p{margin:0 0 6px}#stops summary{padding:10px 0;cursor:pointer}
 footer{padding-block:20px 40px;font-size:14px;color:var(--mut)}
 @media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}#side{max-height:none}h1{font-size:24px}}
 @media(max-width:480px){.act{grid-template-columns:repeat(2,minmax(0,1fr))}.pan{padding:10px}}
 </style></head><body>
 <header><h1>מתכנן מסלולי BIOBUZZ</h1>
-<div class="row"><button id="undo" data-a="undo">בטל</button><button id="redo" data-a="redo">בצע שוב</button><button data-a="save">ייצא לקובץ</button><select id="alli" data-k="alliance" aria-label="ברית" style="width:auto"><option value="RED">ברית אדומה</option><option value="BLUE">ברית כחולה</option></select><select id="preset" aria-label="טען מסלול" style="width:auto"></select></div><p id="fmsg" class="note" role="status" style="flex-basis:100%;margin:0"></p></header>
+<div class="row"><button id="undo" data-a="undo">בטל</button><button id="redo" data-a="redo">בצע שוב</button><button data-a="open">ייבא קובץ</button><button data-a="save">ייצא לקובץ</button><input type="file" id="file" accept=".txt,.java,.json,text/plain" aria-label="ייבא קובץ" hidden><select id="alli" data-k="alliance" aria-label="ברית" style="width:auto"><option value="RED">ברית אדומה</option><option value="BLUE">ברית כחולה</option></select><select id="preset" aria-label="טען מסלול" style="width:auto"></select></div><p id="fmsg" class="note" role="status" style="flex-basis:100%;margin:0"></p><div id="pickr" class="row" hidden></div></header>
 <main>
 <section class="pan" aria-label="מגרש">
  <div class="row"><span class="row" id="tools"></span><select id="kind" aria-label="סוג תנועה"></select></div>
@@ -70,7 +71,7 @@ footer{padding-block:20px 40px;font-size:14px;color:var(--mut)}
  <div class="row"><button id="play" class="pri" data-a="play">נגן</button><span id="time"></span>
  <select id="speed" aria-label="מהירות נגינה" style="width:auto"><option value="1">×1</option><option value="2">×2</option><option value="0.5">×0.5</option></select><span id="now" style="flex:1 1 140px" aria-live="off"></span></div>
  <div id="tl" aria-hidden="true"></div><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="מיקום בזמן">
- <div id="warn"></div>
+ <div id="warn"></div><div id="stops"></div>
 </section>
 <section class="pan" id="side"><div class="tabs" role="tablist" id="tabs"></div><div id="panel"></div></section>
 <section class="pan" id="code"><div class="row"><h2 style="flex:1 1 200px">הוספה לקוד הרובוט</h2><button id="v-main" data-a="view" data-v="main">MainAuto</button><button id="v-red" data-a="view" data-v="red">RedAutos</button><button id="v-blue" data-a="view" data-v="blue">BlueAutos</button><button class="pri" data-a="copy" id="copy">העתק קוד</button></div><div class="g" style="margin-top:12px"><label>שם המסלול בקוד (אנגלית)<input class="en" dir="ltr" spellcheck="false" id="f-opts-cls" data-k="opts.cls"></label><label>שם ב-Driver Station<input id="f-opts-title" data-k="opts.title"></label></div>
@@ -106,12 +107,12 @@ function splineSeg(x,y,T,X,Y,U){
 // Mirrors RoadRunner's PathBuilder: position segments are split where the tangent or the heading derivatives jump.
 function buildPaths(segs,h0){
  const out=[];let cur=[],pend=[],endH=h0,dual=null;
- const flush=()=>{if(cur.length)out.push(cur);cur=[]};
+ const flush=why=>{if(cur.length){cur.why=why;out.push(cur)}cur=[]};
  const knot=(g,s,h)=>{const[, ,T,k,kd]=g.at(s),c=cos(h-T);return[h,k*c,kd*c]};
  const resolve=e=>{pend.forEach((g,i)=>{
    const end=i<pend.length-1?pend[i+1].b:e,L=g.len,q=quintic(0,g.b[1]*L,g.b[2]*L*L,wrap(end[0]-g.b[0]),end[1]*L,end[2]*L*L);
    g.hd=s=>{const r=qd(q,s/L);return[g.b[0]+r[0],r[1]/L,r[2]/L/L]}});pend=[]};
- const closePos=g=>{if(pend.length)resolve(knot(g,g.len,endH));flush();dual=null};
+ const closePos=g=>{if(pend.length)resolve(knot(g,g.len,endH));flush('tan');dual=null};
  segs.forEach((g,i)=>{
   if(i&&(g.brk||abs(wrap(g.t0-segs[i-1].t1))>1e-6))closePos(segs[i-1]);
   if(g.hm=='spl'){g.b=dual||knot(g,0,endH);dual=null;pend.push(g);cur.push(g);endH=g.h;return}
@@ -121,7 +122,7 @@ function buildPaths(segs,h0){
   else g.hd=()=>[h,0,0];
   const b=g.hd(0);
   if(pend.length)resolve([endH,b[1],b[2]]);
-  else if(dual){if(abs(wrap(dual[0]-b[0]))>1e-6||abs(dual[1]-b[1])>1e-6||abs(dual[2]-b[2])>1e-6)flush()}
+  else if(dual){if(abs(wrap(dual[0]-b[0]))>1e-6||abs(dual[1]-b[1])>1e-6||abs(dual[2]-b[2])>1e-6)flush('head')}
   cur.push(g);dual=g.hd(g.len);endH=dual[0]});
  if(segs.length)closePos(segs[segs.length-1]);
  return{paths:out,endH}}
@@ -182,7 +183,7 @@ function shotPlan(S){const P={};if(!S.trajs.some(t=>[...t.steps,...t.after||[]].
  return P}
 const simulate=(S,view='A')=>run(S,view,shotPlan(S));
 function run(S,view,plan){
- const R=S.robot,out={drive:[],ev:[],draw:[],err:{},info:{},ends:[],starts:[],tt:[]};
+ const R=S.robot,out={drive:[],ev:[],draw:[],err:{},info:{},ends:[],starts:[],tt:[],split:{},at:{}};
  let x=S.start.x,y=S.start.y,h=S.start.h*D,T=0,last=h,spun=null,fork=null,br='',drive=out.drive,evs=out.ev,tu={t:0,a:0};
  const rate=+S.est.turret||196,poseIn=(d,t)=>{let q=d[0];for(const e of d)if(e.t0<=t)q=e;else break;return q?q.pose(min(q.dur,t-q.t0)):[x,y,h]};
  const slew=(u,p,dt)=>{const g=turretGoal(p,u.a);return{t:u.t+dt,a:u.a+max(-rate*dt,min(rate*dt,g-u.a))}};
@@ -210,11 +211,12 @@ function run(S,view,plan){
    if(!segs.length){marks.forEach(m=>fail(m.i,'afterDisp חייב לבוא לפני תנועה באותו מקטע'));marks=[];return}
    if(brk)fail(brkI,'RoadRunner קורס אם אחרי תנועה בא שינוי כיוון בלי תנועה נוספת לפני עצירה. הזז את הצעד אחרי העצירה, או מחק אותו.');
    const B=buildPaths(segs,h);let k=0;
-   B.paths.forEach((p,pi)=>{const pr=profile(p,R),a=k,z=k+p.length,lastP=pi==B.paths.length-1;
+   B.paths.forEach((p,pi)=>{const pr=profile(p,R),a=k,shown=br==''||br==view,z=k+p.length,lastP=pi==B.paths.length-1;
     drive.push({t0:T,dur:pr.dur,ti,pose:pr.pose});
     marks.filter(m=>m.n>=a&&(m.n<z||lastP)).forEach(m=>event(T+(m.mode=='time'?pr.inv(pr.off[m.n-a])+m.v:pr.inv(pr.off[m.n-a]+m.v)),m));
     p.forEach(g=>{const pts=[];const n=max(2,ceil(g.len/1.5));for(let i=0;i<=n;i++){const q=g.at(g.len*i/n);pts.push([q[0],q[1]])}out.draw.push({ti,i:g.i,pts})});
-    if(!lastP)out.info[ti+'-'+p[p.length-1].i]='הרובוט עוצר כאן לרגע: הכיוון לא ממשיך ברציפות לתנועה הבאה.';
+    const pk=ti+'-'+p[p.length-1].i;if(shown)p.forEach((g,gi)=>out.at[ti+'-'+g.i]=T+pr.inv(pr.off[gi+1]));
+    if(!lastP){out.split[pk]=p.why;out.info[pk]='הרובוט עוצר כאן. ההסבר והתיקון מופיעים מתחת למגרש.'}
     T+=pr.dur;k=z});
    h=wrap(B.endH);last=segs[segs.length-1].t1;tan=h;segs=[];marks=[];brk=false};
   let hh=h; // heading after pending segments
@@ -362,4 +364,4 @@ const PRE={two:['Two Tip',()=>tips(true)],one:['One Tip',()=>tips(false)],
 const SAMPLE=PRE.two[1];
 /*END*/
 </script>
-<script src="app.js"></script></body></html>
+<script src="import.js"></script><script src="stops.js"></script><script src="app.js"></script></body></html>
