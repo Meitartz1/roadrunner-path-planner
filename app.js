@@ -156,10 +156,11 @@ const A={
  copy(_,b){copy(result,b);return 1},copyjson(_,b){copy(cur(),b);return 1},
  import(){const o=parse($('json').value);if(!o){$('jmsg').textContent='הטקסט אינו פרויקט תקין. הפרויקט הנוכחי לא השתנה.';return 1}adopt(o)},
  save(){save();return 1}};
-async function save(){const filename=(String(S.opts.title||S.opts.cls).replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'path')+'.txt',data=JSON.stringify(S,null,1);
+// Exports the routine's Java alone, as the code panel shows it before a file is pasted.
+async function save(){const filename=(String(S.opts.title||S.opts.cls).replace(/[\\/:*?"<>|\x00-\x1f]/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'path')+'.txt',data=mainBlock(S)+'\n';
  if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}));a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9999);note('הקובץ '+filename+' נשלח להורדה.');return}
  try{const d=await dl;if(!d)throw{};await d.save({filename,data});note('הקובץ '+filename+' נשמר.')}
- catch(e){if(e?.code=='declined')note('השמירה בוטלה.');else if(e?.code=='rate_limited')note('חלון שמירה כבר פתוח, או שהיו יותר מדי ניסיונות. חכה רגע ונסה שוב.',1);else note('אי אפשר לשמור קובץ כאן. בלשונית "רובוט" לחץ "העתק" והדבק את הטקסט בקובץ txt.',1)}}
+ catch(e){if(e?.code=='declined')note('השמירה בוטלה.');else if(e?.code=='rate_limited')note('חלון שמירה כבר פתוח, או שהיו יותר מדי ניסיונות. חכה רגע ונסה שוב.',1);else note('אי אפשר לשמור קובץ כאן. סמן את הקוד שמוצג למטה והעתק אותו.',1)}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;if(!A[a](b.dataset.v,b)&&a!='play'&&a!='undo'&&a!='redo'){commit();all()}});
 $('kind').addEventListener('change',e=>{ui.kind=e.target.value});
 $('preset').addEventListener('change',e=>{const v=e.target.value,o=S;if(!v)return;const n=v=='new'?base('My Auto','PlannedAuto',{x:62,y:-13,h:0},[TR('traj1',[])]):PRE[v][1]();S={...n,robot:o.robot,est:o.est,alliance:o.alliance,custom:o.custom};if(playing)stop();ui.br='A';pick(0,-1);T=0;commit();all()});
