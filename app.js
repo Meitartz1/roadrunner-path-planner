@@ -1,7 +1,9 @@
 'use strict';
 {
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const COL=['#ff7a3d','#4cc3ff','#ffd84a','#ff86d0','#a9e34b','#c3a6ff'],col=i=>COL[i%COL.length],KEY='biobuzz-planner-v2';
+const COL=['#ff7a3d','#4cc3ff','#ffd84a','#ff86d0','#a9e34b','#c3a6ff','#3fe0c5','#ffb3a1','#f5f5f5','#5fd068','#e05cff','#d9a066'],
+ COLN=['כתום','תכלת','צהוב','ורוד','ירוק בהיר','סגול בהיר','טורקיז','אפרסק','לבן','ירוק','סגול','חום'],
+ col=i=>/^#[0-9a-f]{6}$/i.test(S.trajs[i]?.color)?S.trajs[i].color:COL[i%COL.length],KEY='biobuzz-planner-v2';
 const MODES={stop:'עצור והפעל',time:'אחרי זמן (שניות)',disp:"אחרי מרחק (אינץ')"};
 const TOOLS={sel:'בחירה וגרירה',add:'הוסף נקודה',pen:'ציור חופשי'};
 const FKEY='biobuzz-files';let files={};try{files=JSON.parse(localStorage.getItem(FKEY))||{}}catch{}
@@ -26,7 +28,7 @@ const fix=()=>{ui.t=min(ui.t,S.trajs.length-1);ui.i=min(ui.i,S.trajs[ui.t].steps
 const buttons=()=>{$('undo').disabled=!past.length;$('redo').disabled=!future.length};
 const pos=()=>ui.i<0?sim.starts[ui.t]:sim.ends[ui.t][ui.i];
 const deg=r=>Math.round(wrap(r)/D),grid=v=>ui.snap?Math.round(v):Math.round(v*10)/10,clamp=v=>max(-72,min(72,v));
-const pick=(t,i)=>{ui.t=t;ui.i=i;const b=S.trajs[t].br;if(b&&b!=ui.br){ui.br=b;T=0}};
+const pick=(t,i)=>{if(i<0)ui.col=null;ui.t=t;ui.i=i;const b=S.trajs[t].br;if(b&&b!=ui.br){ui.br=b;T=0}};
 const insert=(...st)=>{S.trajs[ui.t].steps.splice(ui.i+1,0,...st);ui.i+=st.length};
 
 /* field */
@@ -102,7 +104,8 @@ function pathTab(){let o='';
  const nt=b=>`<button class="pri" style="width:100%;margin-bottom:14px" data-a="newtr" data-v="${b}">סיים מסלול והתחל חדש</button>`,split=S.trajs.some(t=>t.br);
  S.trajs.forEach((t,ti)=>{const a=ti==ui.t,m=sim.tt[ti],b=t.br||'';
   if(b&&b!=(S.trajs[ti-1].br||'')){o+=nt(S.trajs[ti-1].br||'');if(!S.trajs[ti-1].br)o+=`<div class="g" style="margin-bottom:12px">${L('cond','החלטה: האם המצלמה רואה',{garden:'CELL בצד ה-GARDEN',loading:'CELL בצד ה-LOADING'},S.cond)}</div>`;o+=`<p class="bh"><span>${b=='A'?'מסלול A: רואה את ה-CELL':'מסלול B: לא רואה'}</span><button data-a="see" data-v="${b}" class="${ui.br==b?'on':''}">${ui.br==b?'מוצג בסימולציה':'הצג בסימולציה'}</button></p>`}
-  o+=`<div class="tr"><div class="th"><s style="background:${col(ti)}"></s><input class="en" dir="ltr" spellcheck="false" id="f-tn-${ti}" aria-label="שם המסלול" data-k="trajs.${ti}.name" value="${esc(t.name)}"><span>${(m[1]-m[0]).toFixed(1)} שנ'</span>${ti?`<button class="flat" data-a="deltr" data-v="${ti}" aria-label="מחק מסלול">מחק</button>`:''}</div>`;
+  o+=`<div class="tr"><div class="th"><button class="dot" id="c-${ti}" data-a="colors" data-v="${ti}" aria-expanded="${ui.col==ti}" aria-label="צבע המסלול" title="צבע המסלול"><s style="background:${col(ti)}"></s></button><input class="en" dir="ltr" spellcheck="false" id="f-tn-${ti}" aria-label="שם המסלול" data-k="trajs.${ti}.name" value="${esc(t.name)}"><span>${(m[1]-m[0]).toFixed(1)} שנ'</span>${ti?`<button class="flat" data-a="deltr" data-v="${ti}" aria-label="מחק מסלול">מחק</button>`:''}</div>`;
+  if(ui.col===ti)o+=`<div class="pal">${COL.map((c,i)=>`<button class="dot" data-a="color" data-v="${c}" aria-pressed="${col(ti)==c}" aria-label="${COLN[i]}" title="${COLN[i]}"><s style="background:${c}"></s></button>`).join('')}<label>צבע אחר<input type="color" id="f-col-${ti}" data-k="trajs.${ti}.color" value="${col(ti)}"></label>${t.color?'<button data-a="color" data-v="">צבע אוטומטי</button>':''}</div>`;
   o+=`<div class="st ${a&&ui.i<0?'sel':''}"><button data-a="pick" data-v="${ti},-1">${ti?'המשך מסוף המסלול הקודם':'נקודת התחלה'} <code>${ti?`x ${num(sim.starts[ti].x)}  y ${num(sim.starts[ti].y)}`:`x ${num(S.start.x)}  y ${num(S.start.y)}  ${num(S.start.h)}°`}</code></button></div>`;
   if(a&&ui.i<0&&!ti)o+=`<div class="ed"><div class="g">${F('start.x','X',S.start.x)}${F('start.y','Y',S.start.y)}${F('start.h','כיוון°',S.start.h,5)}</div></div>`;
   t.steps.forEach((s,i)=>{const on=a&&ui.i==i,k=ti+'-'+i,p=`trajs.${ti}.steps.${i}`;
@@ -149,6 +152,8 @@ const A={
  undo(){travel(past,future)},redo(){travel(future,past)},
  play(){playing?stop():play()},tab(v){ui.tab=v},tool(v){ui.tool=v},view(v){ui.view=v;setTimeout(jump)},
  pick(v){const[t,i]=v.split(',').map(Number);const same=t==ui.t&&i==ui.i;pick(t,same&&i>=0?i:i)},
+ colors(v){ui.col=ui.col===+v?null:+v;panel();$('c-'+v)?.focus();return 1},
+ color(v){const t=S.trajs[ui.col];if(v)t.color=v;else delete t.color},
  newtr(b){const n=lastOf(b)+1;let k=S.trajs.length+1;while(S.trajs.some(t=>t.name=='traj'+k))k++;S.trajs.splice(n,0,TR('traj'+k,[],[],b));pick(n,-1);if(ui.tool=='sel')ui.tool='add'},
  split(){S.trajs.push(TR('pathATraj',[],[],'A'),TR('pathBTraj',[],[],'B'));pick(lastOf('A'),-1)},see(v){pick(lastOf(v),-1)},
  deltr(v){S.trajs.splice(+v,1);for(const b of['A','B'])if(S.trajs.some(t=>t.br)&&lastOf(b)<0)S.trajs.splice(b=='A'?lastOf('')+1:S.trajs.length,0,TR('path'+b+'Traj',[],[],b));if(S.trajs.every(t=>!t.br||!t.steps.length&&!t.after.length))S.trajs=S.trajs.filter(t=>!t.br);pick(min(+v,S.trajs.length-1),-1)},
