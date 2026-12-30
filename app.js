@@ -43,10 +43,13 @@ const arena=()=>{const us=S.alliance=='BLUE'?'#4a7dff':'#ff4b4b',op=S.alliance==
  return '<rect x="-21.2" y="-24.8" width="42.4" height="49.6" fill="none" stroke="#1d1f21" stroke-width=".9"/>'+half(0,op,false)+half(0,us,true)+[[23.5,-69.3],[-69.3,-23.6],[69.3,23.6],[-23.5,69.3]].map(f=>`<circle cx="${f[0]}" cy="${-f[1]}" r="2.8" fill="#f2c14b" stroke="#1d1f21" stroke-width=".6"><title>FLOWER</title></circle>`).join('')+`<text x="${S.alliance=='BLUE'?-63:56}" y="-3" style="font-size:3px">קהל</text>`};
 gridSvg+='<path d="M0 -72V72M-72 0H72" stroke="#8d9299" stroke-width=".6"/><rect x="-72.8" y="-72.8" width="145.6" height="145.6" fill="none" stroke="#1d1f21" stroke-width="1.6"/><text x="66" y="-1.6">X</text><text x="1.6" y="-67">Y</text>'+[-48,-24,24,48].map(v=>`<text x="${v+.8}" y="4.6" style="font-size:3.2px">${v}</text><text x=".8" y="${-v-.8}" style="font-size:3.2px">${v}</text>`).join('');
 const handle=(x,y,a,k,c)=>{const d=max(abs(x+cos(a)*15),abs(y+sin(a)*15))>74?9:15,X=x+cos(a)*d,Y=y+sin(a)*d;return`<path d="M${pt(x,y)}L${pt(X,Y)}" stroke="${c}" stroke-width=".6" stroke-dasharray="1.4 1"/>`+(k=='t'?`<rect class="h" data-h="t" x="-2.1" y="-2.1" width="4.2" height="4.2" transform="translate(${X} ${-Y}) rotate(45)" fill="${c}" stroke="#111" stroke-width=".5"/>`:`<circle class="h" data-h="h" cx="${X}" cy="${-Y}" r="2.4" fill="${c}" stroke="#111" stroke-width=".5"/>`)+`<circle class="h" data-h="${k}" cx="${X}" cy="${-Y}" r="5" fill="transparent"/>`};
-function field(){
+function ground(){
  let o=gridSvg+arena();
  sim.draw.forEach(d=>o+=`<polyline ${sim.tt[d.ti][2]?'':'stroke-dasharray="2 2"'} points="${d.pts.map(p=>pt(...p)).join(' ')}" fill="none" stroke="${col(d.ti)}" stroke-width="${d.ti==ui.t?1.5:1}" stroke-linecap="round" stroke-linejoin="round" ${d.ti==ui.t?'':'opacity=".7"'}/>`);
  sim.ev.forEach(e=>{const p=sim.pose(e.t0);o+=`<circle cx="${p[0]}" cy="${-p[1]}" r="1.1" fill="#fff" stroke="#111" stroke-width=".4"><title>${esc(e.name)}</title></circle>`});
+ return o}
+function field(){
+ let o=ground();
  S.trajs.forEach((t,ti)=>t.steps.forEach((s,i)=>{if(s.type!='move'||!sim.tt[ti][2])return;const e=sim.ends[ti][i],on=ti==ui.t&&i==ui.i;o+=`<circle class="h" data-t="${ti}" data-i="${i}" cx="${e.x}" cy="${-e.y}" r="${on?2.8:2}" fill="${on?'#fff':col(ti)}" stroke="#111" stroke-width=".5"/><circle class="h" data-t="${ti}" data-i="${i}" cx="${e.x}" cy="${-e.y}" r="4" fill="transparent"/>`}));
  stops.filter(q=>q.fix).forEach(q=>o+=`<rect x="${q.x-3.6}" y="${-q.y-3.6}" width="7.2" height="7.2" fill="none" stroke="#ff4b4b" stroke-width="1.2" pointer-events="none"><title>עצירה שאפשר לבטל</title></rect>`);
  const b=S.start,so=ui.t==0&&ui.i<0;
@@ -55,9 +58,17 @@ function field(){
  const s=S.trajs[ui.t].steps[ui.i];
  if(s?.type=='move'){const f=KINDS[s.kind][3],e=pos();o+=robotAt(e.x,e.y,e.h,'fill="none" stroke="#fff" stroke-width=".5"');if(f.includes('h'))o+=handle(e.x,e.y,s.h*D,'h','#fff');if(f.includes('t'))o+=handle(e.x,e.y,s.t*D,'t',col(ui.t))}
  $('field').innerHTML=o+'<g id="bot"></g><polyline id="ink" fill="none" stroke="#fff" stroke-width="1" pointer-events="none"/>';
- $('field').setAttribute('class',ui.tool);bot()}
+ $('field').setAttribute('class',ui.tool);if(ui.d3)V3?.floor(ground());bot()}
+// 3D view: built the first time it is opened. Without the model file the button stays hidden.
+let V3=null;
+const has3d=typeof ROBOT_MODEL=='string'&&typeof view3d=='function';
+function show3d(){if(ui.d3&&!has3d)ui.d3=false;if(ui.d3&&!V3){try{V3=view3d($('cad'))}catch{}if(!V3){ui.d3=false;note('הדפדפן הזה לא תומך בתצוגת 3D.',1)}else{V3.floor(ground());V3.follow(!ui.wide);V3.model(ROBOT_MODEL).catch(()=>note('לא הצלחתי לטעון את מודל הרובוט.',1))}}
+ $('field').toggleAttribute('hidden',!!ui.d3);$('cadbox').hidden=!ui.d3;$('d3').hidden=!has3d;$('d3').textContent=ui.d3?'תצוגת 2D':'תצוגת 3D';$('wide').textContent=ui.wide?'התקרב לרובוט':'הצג את כל המגרש'}
+// The ramp servo moves in about 0.4 s: 0 is folded, 1 is down.
+const rampAt=t=>{let v=0,to=0,t0=-9;for(const e of [...sim.ev].filter(e=>/^flower(Down|Up)$/.test(e.act)&&e.t0<=t).sort((a,b)=>a.t0-b.t0)){v+=(to-v)*min(1,(e.t0-t0)/.4);to=+(e.act=='flowerDown');t0=e.t0}return v+(to-v)*min(1,(t-t0)/.4)};
 function bot(){const p=sim.pose(T),k=sim.tt.findIndex(t=>t[2]&&T<=t[1]+1e-6),n=k<0?0:k,m=mech(T),R=S.robot,tu=aim(p),ta=sim.turret(T),hit=abs(ta-tu.ang)<=8,td=p[2]+ta*D;
  $('bot').innerHTML=robotAt(p[0],p[1],p[2],`fill="${col(n)}" fill-opacity=".45" stroke="#fff" stroke-width=".8" pointer-events="none"`)+`<g pointer-events="none" transform="translate(${p[0]} ${-p[1]}) rotate(${-p[2]/D})">${m.ramp?`<rect x="${R.l/2}" y="-3" width="3.5" height="6" fill="#f2c14b" stroke="#111" stroke-width=".4"/>`:''}${m.intake>0?`<rect x="${R.l/2-1.6}" y="${-R.w/2+1}" width="1.6" height="${R.w-2}" fill="#8df0a0"/>`:''}</g>`+`<g pointer-events="none"><circle cx="${tu.x}" cy="${-tu.y}" r="3.6" fill="#1d1f21" stroke="#fff" stroke-width=".6"/><path d="M${pt(tu.x,tu.y)}L${pt(tu.x+cos(td)*6.5,tu.y+sin(td)*6.5)}" stroke="#f2c14b" stroke-width="2"/></g>`+(m.shoot?`<path pointer-events="none" d="M${pt(tu.x+cos(td)*7,tu.y+sin(td)*7)}L${hit?pt(tu.cx,CELL[1]):pt(tu.x+cos(td)*30,tu.y+sin(td)*30)}" stroke="${hit?'#f2c14b':'#ff4b4b'}" stroke-width="1.2" stroke-dasharray=".1 3" stroke-linecap="round"/>`:'');
+ if(ui.d3)V3?.draw({x:p[0],y:p[1],h:p[2],turret:ta*D,ramp:rampAt(T)});
  $('time').textContent=T.toFixed(1)+' / '+sim.total.toFixed(1)+'s';$('scrub').value=sim.total?T/sim.total*1000:0;
  const a=[m.shoot?'יורה':m.spin?'שוטר מסתובב':'',m.intake>0?'אוסף':m.intake<0?'איסוף אחורה':'',m.ramp?'רמפה למטה':'',...sim.ev.filter(e=>/^see|^ready/.test(e.act)&&T>=e.t0&&T<e.t0+e.dur).map(e=>e.name),...sim.ev.filter(e=>!ACTS[e.act]&&T>=e.t0&&T<=e.t0+max(.25,e.dur)).map(e=>e.name)].filter(Boolean);
  $('now').textContent=a.join(' · ')}
@@ -140,7 +151,7 @@ $('src').addEventListener('input',e=>{files[ui.view]=e.target.value;try{localSto
 function jump(){const p=$('out'),w=document.createTreeWalker(p,4);let n;while(n=w.nextNode())if(n.data.includes('>>> מתכנן המסלולים: '+routine(S).e)){const r=document.createRange();r.selectNode(n);p.scrollTop+=r.getBoundingClientRect().top-p.getBoundingClientRect().top-12;return}}
 const calc=()=>{sim=simulate(S,ui.br);stops=findStops(S,sim);T=min(T,sim.total)};
 const draw=()=>{calc();field();timeline();code()};
-const all=()=>{draw();panel();tools();buttons()};
+const all=()=>{show3d();draw();panel();tools();buttons()};
 
 /* actions */
 const say=(el,m)=>{const o=el.textContent;el.textContent=m;setTimeout(()=>{if(el.isConnected)el.textContent=o},1600)};
@@ -150,8 +161,9 @@ const setAct=(o,v)=>{o.act=v;if(ACTS[v]?.[3])o.p=ACTS[v][4];else delete o.p};
 const lastOf=b=>S.trajs.findLastIndex(t=>(t.br||'')==b);
 const A={
  undo(){travel(past,future)},redo(){travel(future,past)},
- play(){playing?stop():play()},tab(v){ui.tab=v},tool(v){ui.tool=v},view(v){ui.view=v;setTimeout(jump)},
+ play(){playing?stop():play()},tab(v){ui.tab=v},tool(v){ui.tool=v;ui.d3=false},view(v){ui.view=v;setTimeout(jump)},
  pick(v){const[t,i]=v.split(',').map(Number);const same=t==ui.t&&i==ui.i;pick(t,same&&i>=0?i:i)},
+ d3(){ui.d3=!ui.d3;all();return 1},wide(){ui.wide=!ui.wide;show3d();V3?.follow(!ui.wide);return 1},
  colors(v){ui.col=ui.col===+v?null:+v;panel();$('c-'+v)?.focus();return 1},
  color(v){const t=S.trajs[ui.col];if(v)t.color=v;else delete t.color},
  newtr(b){const n=lastOf(b)+1;let k=S.trajs.length+1;while(S.trajs.some(t=>t.name=='traj'+k))k++;S.trajs.splice(n,0,TR('traj'+k,[],[],b));pick(n,-1);if(ui.tool=='sel')ui.tool='add'},

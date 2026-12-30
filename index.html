@@ -26,6 +26,7 @@ main{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;
 #kind{flex:1 1 200px;width:auto}
 #field{display:block;width:100%;aspect-ratio:1;direction:ltr;border-radius:6px;background:#44474b;margin-block:10px;user-select:none;-webkit-user-select:none}
 #field.add,#field.pen{cursor:crosshair}#field.pen,#field .h{touch-action:none}#field .h{cursor:grab}
+#field[hidden]{display:none}#cad{display:block;width:100%;aspect-ratio:1;border-radius:6px;margin-block:10px;touch-action:none;cursor:grab}#cadbox .row{margin-bottom:10px}
 #field text{font:600 4px 'JetBrains Mono',monospace;fill:#c9ccd1}
 #play{min-width:92px}
 #time{font:600 16px 'JetBrains Mono',monospace;direction:ltr;min-width:118px;text-align:center}
@@ -68,8 +69,9 @@ footer{padding-block:20px 40px;font-size:14px;color:var(--mut)}
 <div class="row"><button id="undo" data-a="undo">בטל</button><button id="redo" data-a="redo">בצע שוב</button><button data-a="open">ייבא קובץ</button><button data-a="save">ייצא לקובץ</button><input type="file" id="file" accept=".txt,.java,.json,text/plain" aria-label="ייבא קובץ" hidden><select id="alli" data-k="alliance" aria-label="ברית" style="width:auto"><option value="RED">ברית אדומה</option><option value="BLUE">ברית כחולה</option></select><select id="preset" aria-label="טען מסלול" style="width:auto"></select></div><p id="fmsg" class="note" role="status" style="flex-basis:100%;margin:0"></p><div id="pickr" class="row" hidden></div></header>
 <main>
 <section class="pan" aria-label="מגרש">
- <div class="row"><span class="row" id="tools"></span><select id="kind" aria-label="סוג תנועה"></select></div>
+ <div class="row"><span class="row" id="tools"></span><select id="kind" aria-label="סוג תנועה"></select><button id="d3" data-a="d3" hidden>תצוגת 3D</button></div>
  <svg id="field" viewBox="-76 -76 152 152" role="application" aria-label="מגרש 144 על 144 אינץ'"></svg>
+ <div id="cadbox" hidden><canvas id="cad" tabindex="0" role="img" aria-label="הרובוט על המגרש בתלת ממד. חצים מסובבים, פלוס ומינוס מקרבים."></canvas><div class="row"><button id="wide" data-a="wide"></button><span class="note" style="flex:1 1 200px">גרור כדי לסובב. גלגלת או שתי אצבעות כדי להתקרב.</span></div></div>
  <div class="row"><button id="play" class="pri" data-a="play">נגן</button><span id="time"></span>
  <select id="speed" aria-label="מהירות נגינה" style="width:auto"><option value="1">×1</option><option value="2">×2</option><option value="0.5">×0.5</option></select><span id="now" style="flex:1 1 140px" aria-live="off"></span></div>
  <div id="tl" aria-hidden="true"></div><input id="scrub" type="range" min="0" max="1000" value="0" aria-label="מיקום בזמן">
@@ -366,4 +368,4 @@ const PRE={two:['Two Tip',()=>tips(true)],one:['One Tip',()=>tips(false)],
 const SAMPLE=PRE.two[1];
 /*END*/
 </script>
-<script src="import.js"></script><script src="stops.js"></script><script src="app.js"></script></body></html>
+<script src="import.js"></script><script src="stops.js"></script><script src="robot-model.js"></script><script src="view3d.js"></script><script src="app.js"></script></body></html>
