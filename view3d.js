@@ -1,15 +1,16 @@
 'use strict';
 // 3D view of the robot on the field. Plain WebGL, no libraries. Inches, field axes, Z up.
-// Where things are in the model, in mm. The model's front is -Y and its left is +X.
-const CAD={x:174.5,y:314.4,turretY:365,rampY:130,rampZ:152,rampTurn:125};
-// Which joint moves a piece, from its box [x0,y0,z0,x1,y1,z1] and color: 1 the turret, 2 the flower ramp, 0 the body.
+// Where things are in the model file. Its front is -Y and its left is +X. y is the middle of the four wheels.
+// Its unit isn't exactly a millimeter: mm is the real size of one, from the wheel spacing in the CAD (288 mm there, 312.2 here).
+const CAD={mm:.92257,x:174.35,y:314.25,turretY:366.3,rampY:111.6,rampZ:130.1,rampTurn:125};
+// Which joint moves a piece, from its box [x0,y0,z0,x1,y1,z1] in the file's units and its color: 1 the turret, 2 the flower ramp, 0 the body.
 function cadGroup(b,color){const cx=(b[0]+b[3])/2,cy=(b[1]+b[4])/2,pinion=Math.hypot(cx-243,cy-435)<25&&b[5]<300;
  return color==0xe4572e||b[2]>240&&b[4]<190?2:b[1]>=235&&!pinion&&(b[2]>=258||b[2]>=250&&b[5]>280&&Math.hypot(cx-CAD.x,cy-CAD.turretY)<60)?1:0}
 async function loadCad(b64){
  const raw=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),json=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).json(),out=[[],[],[]],box=[];
  for(const piece of json){const V=[],I=[];let a=[0,0,0],c=0;for(let k=0;k<piece.points.length;k+=3){a=a.map((q,j)=>q+piece.points[k+j]);V.push(a)}for(const d of piece.corners)I.push(c+=d);
   for(const{matrix:m,color}of piece.copies){const b=[1e9,1e9,1e9,-1e9,-1e9,-1e9],W=V.map(v=>[0,1,2].map(r=>{const w=(m[r]*v[0]+m[4+r]*v[1]+m[8+r]*v[2]+m[12+r])/10;b[r]=Math.min(b[r],w);b[3+r]=Math.max(b[3+r],w);return w}));
-   const g=cadGroup(b,color),P=W.map(w=>[(CAD.y-w[1])/25.4,(w[0]-CAD.x)/25.4,w[2]/25.4]),rgb=[color>>16&255,color>>8&255,color&255].map(q=>q/255),o=out[g];box.push({b,g});
+   const g=cadGroup(b,color),P=W.map(w=>[CAD.y-w[1],w[0]-CAD.x,w[2]].map(q=>q*CAD.mm/25.4)),rgb=[color>>16&255,color>>8&255,color&255].map(q=>q/255),o=out[g];box.push({b,g});
    for(let k=0;k<I.length;k+=3){const[p,q,r]=[P[I[k]],P[I[k+1]],P[I[k+2]]],u=q.map((x,j)=>x-p[j]),v=r.map((x,j)=>x-p[j]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;for(const s of[p,q,r])o.push(...s,n[0]/l,n[1]/l,n[2]/l,...rgb)}}}
  return{groups:out.map(o=>new Float32Array(o)),box}}
 // 4x4 matrices, column by column.
@@ -36,7 +37,7 @@ function view3d(canvas){
   gl.viewport(0,0,W,H);gl.clearColor(.17,.18,.19,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);
   gl.useProgram(flat);gl.bindBuffer(gl.ARRAY_BUFFER,floor.b);attr(flat,'p',3,0,0);gl.uniformMatrix4fv(U(flat,'VP'),false,VP);gl.drawArrays(gl.TRIANGLES,0,6);
   if(!groups)return;gl.useProgram(solid);gl.uniformMatrix4fv(U(solid,'VP'),false,VP);gl.uniform3fv(U(solid,'eye'),eye);
-  const body=mul(shift(state.x,state.y,0),turnZ(state.h)),mm=q=>q/25.4,M=[body,mul(body,around(mm(CAD.y-CAD.turretY),0,0,turnZ(state.turret))),mul(body,around(mm(CAD.y-CAD.rampY),0,mm(CAD.rampZ),turnY(state.ramp*CAD.rampTurn*Math.PI/180)))];
+  const body=mul(shift(state.x,state.y,0),turnZ(state.h)),mm=q=>q*CAD.mm/25.4,M=[body,mul(body,around(mm(CAD.y-CAD.turretY),0,0,turnZ(state.turret))),mul(body,around(mm(CAD.y-CAD.rampY),0,mm(CAD.rampZ),turnY(state.ramp*CAD.rampTurn*Math.PI/180)))];
   groups.forEach((g,i)=>{if(!g.n)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.b);attr(solid,'p',3,36,0);attr(solid,'n',3,36,12);attr(solid,'c',3,36,24);gl.uniformMatrix4fv(U(solid,'M'),false,M[i]);gl.drawArrays(gl.TRIANGLES,0,g.n/9)})}
  const ask=()=>{queued=queued||requestAnimationFrame(paint)};
  // Turn with one finger or the mouse, zoom with two fingers or the wheel.

@@ -349,7 +349,7 @@ function weave(S,file,src){
 const M=(kind,x,y,h,t,slow)=>({type:'move',kind,x,y,h,t,v:slow?30:0,a:slow?15:0}),TN=deg=>({type:'tangent',deg}),AC=(act,p)=>p==null?{act}:{act,p},TR=(name,steps,after=[],br='')=>({name,steps,after,par:false,br});
 const LH='splineToLinearHeading',SH='splineToSplineHeading',PARK=(n,br)=>TR(n,[TN(270),M(LH,-44,-60,180,270,1)],[],br);
 const PREP={type:'act',act:'prep',mode:'stop',v:0};
-const base=(title,cls,start,trajs)=>({v:2,start,robot:{w:18,l:18,vel:50,acc:50,dec:30,av:180,aa:180,track:11.295,lat:1,aim:'track'},est:{spin:1.5,stop:.2,cell:3,turret:196,table:SHOT_TABLE},alliance:'RED',cond:'garden',opts:{cls,title},custom:[],trajs});
+const base=(title,cls,start,trajs)=>({v:2,start,robot:{w:12.7,l:17.9,front:10.2,vel:50,acc:50,dec:30,av:180,aa:180,track:11.295,lat:1,aim:'track'},est:{spin:1.5,stop:.2,cell:3,turret:196,table:SHOT_TABLE},alliance:'RED',cond:'garden',opts:{cls,title},custom:[],trajs});
 // Every shot is taken 35 degrees off, because the CELL straight behind the robot is outside the turret's range.
 const tips=two=>{const g=two?[59,-62]:[68,-59],fy=two?-60:-62,by=two?-20:-19,fx=two?-58:-59,ex=two?-50:-47,G={x:62,y:-13,h:0};
  return base(two?'Two Tip Turret':'One Tip Turret',two?'PlannedTwoTip':'PlannedOneTip',G,[

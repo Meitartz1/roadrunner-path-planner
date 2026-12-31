@@ -8,14 +8,16 @@ const MODES={stop:'עצור והפעל',time:'אחרי זמן (שניות)',disp
 const TOOLS={sel:'בחירה וגרירה',add:'הוסף נקודה',pen:'ציור חופשי'};
 const FKEY='biobuzz-files';let files={};try{files=JSON.parse(localStorage.getItem(FKEY))||{}}catch{}
 let stops=[],result='',shown='',S,sim,ui={tab:'path',tool:'add',kind:'splineToConstantHeading',view:'main',br:'A',t:0,i:-1,snap:true},past=[],future=[],T=0,playing=0,stroke=null,drag=null;
+// Projects saved while the size was still the 18 by 18 placeholder get the robot's real size.
+const sized=o=>{const r=o.robot;if(r.front==null&&r.l==18&&r.w==18)Object.assign(r,{l:17.9,w:12.7,front:10.2});return o};
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
 const okAct=(o,a)=>ACTS[a.act]||o.custom.some(c=>c.id==a.act);
 const valid=o=>{try{if(o?.v!=2||!o.start||!o.robot||!o.est||!o.opts||!Array.isArray(o.custom)||!o.trajs?.length||o.trajs[0].br)return false;
  return o.trajs.every(t=>['','A','B'].includes(t.br||'')&&(t.after||[]).every(a=>okAct(o,a))&&t.steps.every(s=>s.type=='act'?okAct(o,s)&&MODES[s.mode]:['wait','turn','turnTo','tangent','reversed'].includes(s.type)||s.type=='move'&&KINDS[s.kind]))&&o.custom.every(c=>typeof c.code=='string')&&(simulate(o),gen(o),true)}catch{return false}};
 // Pasted project text: ignores anything around the JSON, and forces every number field to be a number.
-const NUMS=new Set('x y h t v a p sec deg w l vel acc dec av aa track lat spin stop cell turret time'.split(' '));
+const NUMS=new Set('front x y h t v a p sec deg w l vel acc dec av aa track lat spin stop cell turret time'.split(' '));
 const parse=text=>{try{const o=JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1),(k,v)=>NUMS.has(k)&&typeof v!='object'?(isFinite(v)?+v:0):v);return o.custom.every(c=>/^\w+$/.test(c.id))&&valid(o)?o:null}catch{return null}};
-const adopt=o=>{if(playing)stop();S=o;ui.br='A';ui.tab='path';pick(0,-1);T=0};
+const adopt=o=>{if(playing)stop();S=sized(o);ui.br='A';ui.tab='path';pick(0,-1);T=0};
 // In Claude the page may only save through this capability; opened as a plain file it uses a normal download.
 const dl=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
 const note=(m,bad)=>{$('fmsg').textContent=m;$('fmsg').className='note'+(bad?' bad':'')};
@@ -33,7 +35,9 @@ const insert=(...st)=>{S.trajs[ui.t].steps.splice(ui.i+1,0,...st);ui.i+=st.lengt
 
 /* field */
 const pt=(x,y)=>x.toFixed(2)+','+(-y).toFixed(2);
-const robotAt=(x,y,h,a)=>{const R=S.robot;return`<g transform="translate(${x} ${-y}) rotate(${-h/D})" ${a}><rect x="${-R.l/2}" y="${-R.w/2}" width="${R.l}" height="${R.w}" rx="1.4"/><path d="M${R.l/2-4} -3L${R.l/2-.8} 0L${R.l/2-4} 3" fill="none"/></g>`};
+// The robot's position is the middle of its four wheels, which isn't the middle of its length: the intake sticks out in front.
+const front=R=>R.front??R.l/2;
+const robotAt=(x,y,h,a)=>{const R=S.robot,f=front(R);return`<g transform="translate(${x} ${-y}) rotate(${-h/D})" ${a}><rect x="${f-R.l}" y="${-R.w/2}" width="${R.l}" height="${R.w}" rx="1.4"/><path d="M${f-4} -3L${f-.8} 0L${f-4} 3" fill="none"/></g>`};
 let gridSvg='<rect x="-72" y="-72" width="144" height="144" fill="#53565b"/>';
 for(let i=-72;i<=72;i+=24)gridSvg+=`<path d="M${i} -72V72M-72 ${i}H72" stroke="#6b6f75" stroke-width=".5"/>`;
 const box=(x,y,w,h,c,o,t)=>`<rect x="${x}" y="${-y-h}" width="${w}" height="${h}" fill="${c}" fill-opacity="${o}" stroke="${c}" stroke-width="1"/>`+(t?`<text x="${x+w/2}" y="${-y-h/2+1}" text-anchor="middle" style="font-size:3px;fill:#fff">${t}</text>`:'');
@@ -67,7 +71,7 @@ function show3d(){if(ui.d3&&!has3d)ui.d3=false;if(ui.d3&&!V3){try{V3=view3d($('c
 // The ramp servo moves in about 0.4 s: 0 is folded, 1 is down.
 const rampAt=t=>{let v=0,to=0,t0=-9;for(const e of [...sim.ev].filter(e=>/^flower(Down|Up)$/.test(e.act)&&e.t0<=t).sort((a,b)=>a.t0-b.t0)){v+=(to-v)*min(1,(e.t0-t0)/.4);to=+(e.act=='flowerDown');t0=e.t0}return v+(to-v)*min(1,(t-t0)/.4)};
 function bot(){const p=sim.pose(T),k=sim.tt.findIndex(t=>t[2]&&T<=t[1]+1e-6),n=k<0?0:k,m=mech(T),R=S.robot,tu=aim(p),ta=sim.turret(T),hit=abs(ta-tu.ang)<=8,td=p[2]+ta*D;
- $('bot').innerHTML=robotAt(p[0],p[1],p[2],`fill="${col(n)}" fill-opacity=".45" stroke="#fff" stroke-width=".8" pointer-events="none"`)+`<g pointer-events="none" transform="translate(${p[0]} ${-p[1]}) rotate(${-p[2]/D})">${m.ramp?`<rect x="${R.l/2}" y="-3" width="3.5" height="6" fill="#f2c14b" stroke="#111" stroke-width=".4"/>`:''}${m.intake>0?`<rect x="${R.l/2-1.6}" y="${-R.w/2+1}" width="1.6" height="${R.w-2}" fill="#8df0a0"/>`:''}</g>`+`<g pointer-events="none"><circle cx="${tu.x}" cy="${-tu.y}" r="3.6" fill="#1d1f21" stroke="#fff" stroke-width=".6"/><path d="M${pt(tu.x,tu.y)}L${pt(tu.x+cos(td)*6.5,tu.y+sin(td)*6.5)}" stroke="#f2c14b" stroke-width="2"/></g>`+(m.shoot?`<path pointer-events="none" d="M${pt(tu.x+cos(td)*7,tu.y+sin(td)*7)}L${hit?pt(tu.cx,CELL[1]):pt(tu.x+cos(td)*30,tu.y+sin(td)*30)}" stroke="${hit?'#f2c14b':'#ff4b4b'}" stroke-width="1.2" stroke-dasharray=".1 3" stroke-linecap="round"/>`:'');
+ $('bot').innerHTML=robotAt(p[0],p[1],p[2],`fill="${col(n)}" fill-opacity=".45" stroke="#fff" stroke-width=".8" pointer-events="none"`)+`<g pointer-events="none" transform="translate(${p[0]} ${-p[1]}) rotate(${-p[2]/D})">${m.ramp?`<rect x="${front(R)}" y="-3" width="3.5" height="6" fill="#f2c14b" stroke="#111" stroke-width=".4"/>`:''}${m.intake>0?`<rect x="${front(R)-1.6}" y="${-R.w/2+1}" width="1.6" height="${R.w-2}" fill="#8df0a0"/>`:''}</g>`+`<g pointer-events="none"><circle cx="${tu.x}" cy="${-tu.y}" r="3.6" fill="#1d1f21" stroke="#fff" stroke-width=".6"/><path d="M${pt(tu.x,tu.y)}L${pt(tu.x+cos(td)*6.5,tu.y+sin(td)*6.5)}" stroke="#f2c14b" stroke-width="2"/></g>`+(m.shoot?`<path pointer-events="none" d="M${pt(tu.x+cos(td)*7,tu.y+sin(td)*7)}L${hit?pt(tu.cx,CELL[1]):pt(tu.x+cos(td)*30,tu.y+sin(td)*30)}" stroke="${hit?'#f2c14b':'#ff4b4b'}" stroke-width="1.2" stroke-dasharray=".1 3" stroke-linecap="round"/>`:'');
  if(ui.d3)V3?.draw({x:p[0],y:p[1],h:p[2],turret:ta*D,ramp:rampAt(T)});
  $('time').textContent=T.toFixed(1)+' / '+sim.total.toFixed(1)+'s';$('scrub').value=sim.total?T/sim.total*1000:0;
  const a=[m.shoot?'יורה':m.spin?'שוטר מסתובב':'',m.intake>0?'אוסף':m.intake<0?'איסוף אחורה':'',m.ramp?'רמפה למטה':'',...sim.ev.filter(e=>/^see|^ready/.test(e.act)&&T>=e.t0&&T<e.t0+e.dur).map(e=>e.name),...sim.ev.filter(e=>!ACTS[e.act]&&T>=e.t0&&T<=e.t0+max(.25,e.dur)).map(e=>e.name)].filter(Boolean);
@@ -84,7 +88,7 @@ function timeline(){const W=sim.total||1;$('tl').innerHTML=sim.tt.map((t,i)=>!t[
  if(miss.length)w.push(track?`הצריח לא מגיע ל-CELL בירי בשניות ${at(miss)}, והקוד ידלג על הירי. ה-HIVE מאחורי הרובוט, מעבר ל-165°. סובב את הרובוט בנקודת הירי.`:`הצריח לא פונה ל-CELL בירי בשניות ${at(miss)}, כי הוא נשאר קדימה. בחר "עוקב" בלשונית "רובוט", או סובב את הרובוט.`);
  if(!track&&(S.trajs.some(t=>t.br)||sim.ev.some(e=>/^see/.test(e.act))))w.push('המצלמה מותקנת על הצריח, ולכן גם היא פונה קדימה. בדוק שהיא רואה את ה-HIVE כשהקוד מחפש CELL.');
  if(far.length)w.push(`המרחק בירי בשניות ${at(far)} מחוץ לטבלת הירי. השוטר יקבל את המהירות של קצה הטבלה.`);
- for(let t=0;t<=sim.total;t+=.05){const p=sim.pose(t),ex=abs(cos(p[2]))*R.l/2+abs(sin(p[2]))*R.w/2,ey=abs(sin(p[2]))*R.l/2+abs(cos(p[2]))*R.w/2;if(abs(p[0])+ex>72.5||abs(p[1])+ey>72.5){w.push(`הרובוט חורג מגבול המגרש בשנייה ${t.toFixed(1)}. בדוק את הנקודה ואת מידות הרובוט.`);break}}
+ for(let t=0;t<=sim.total;t+=.05){const p=sim.pose(t),c=cos(p[2]),q=sin(p[2]),f=front(R);if([f,f-R.l].some(u=>[-R.w/2,R.w/2].some(v=>abs(p[0]+u*c-v*q)>72.5||abs(p[1]+u*q+v*c)>72.5))){w.push(`הרובוט חורג מגבול המגרש בשנייה ${t.toFixed(1)}. בדוק את הנקודה ואת מידות הרובוט.`);break}}
  $('warn').innerHTML=w.map(x=>`<p class="bad">${x}</p>`).join('');stopList()}
 // Every stop between two drives: the ones that can be driven through first, with a button; the rest folded.
 function stopList(){const f=stops.filter(q=>q.fix),n=stops.filter(q=>!q.fix),open=$('stops').querySelector('details')?.open,
@@ -130,7 +134,7 @@ const sysTab=()=>{const g={};Object.values(ACTS).forEach(a=>(g[a[1]]??=[]).push(
  return`<h2 style="font-size:17px;margin:0 0 8px">זמנים לסימולציה</h2><div class="g">${F('est.spin','האצת השוטר (שניות)',S.est.spin,.1)}${F('est.stop','פתיחת המעצור (שניות)',S.est.stop,.05)}${F('est.cell','עד שהמצלמה רואה CELL',S.est.cell,.5)}${F('est.turret','מהירות הצריח (מעלות לשנייה)',S.est.turret||196,10)}<div class="w">${X('est.table','טבלת ירי: מרחק:מהירות',S.est.table||SHOT_TABLE)}</div></div><p class="note">האצת השוטר, המצלמה והצריח הן הערכות. מדוד על הרובוט ועדכן. טבלת הירי היא העתק של <bdi>SHOT_TABLE</bdi>: עדכן אותה כאן אחרי מדידה חדשה. כל אלה לא משנים את הקוד.</p>
  <h2 style="font-size:17px;margin:18px 0 8px">פעולות מהקוד שלכם</h2>${Object.entries(g).map(([n,l])=>`<div class="sys"><b>${n}</b>${l.map(a=>`<div class="note"><span style="color:var(--ink)">${a[0]}</span><br><code dir="ltr" style="unicode-bidi:isolate">${esc(a[2](a[4]))}</code></div>`).join('')}</div>`).join('')}
  <h2 style="font-size:17px;margin:18px 0 8px">פעולות נוספות</h2><p class="note">מערכת חדשה ב-<bdi>Robot</bdi>? הוסף כאן את הקריאה ל-Action שלה.</p>${S.custom.map((c,i)=>`<div class="sys"><div class="g"><label>שם<input id="f-custom-${i}-name" data-k="custom.${i}.name" value="${esc(c.name)}"></label>${F(`custom.${i}.time`,'משך (שניות)',c.time,.1)}<div class="w">${X(`custom.${i}.code`,'קוד Java',c.code)}</div></div><button style="margin-top:8px" data-a="delcus" data-v="${i}">מחק</button></div>`).join('')}<button class="pri" style="width:100%" data-a="newcus">+ פעולה</button>`};
-const robTab=()=>`<div class="g">${F('robot.l',"אורך (אינץ')",S.robot.l,.5)}${F('robot.w',"רוחב (אינץ')",S.robot.w,.5)}${F('robot.vel','maxWheelVel',S.robot.vel)}${F('robot.acc','maxProfileAccel',S.robot.acc)}${F('robot.dec','minProfileAccel (חיובי)',S.robot.dec)}${F('robot.av','maxAngVel°',S.robot.av,5)}${F('robot.aa','maxAngAccel°',S.robot.aa,5)}${F('robot.track',"trackWidth (אינץ')",S.robot.track,.5)}${F('robot.lat','מקדם תנועה צידית',S.robot.lat,.05)}<div class="w">${L('robot.aim','צריח באוטונומי',{track:'עוקב אחרי ה-CELL הקרוב',fwd:'נשאר קדימה'},S.robot.aim||'track')}</div></div>
+const robTab=()=>`<div class="g">${F('robot.l',"אורך (אינץ')",S.robot.l,.5)}${F('robot.w',"רוחב (אינץ')",S.robot.w,.5)}${F('robot.front','ממרכז הגלגלים לחזית',front(S.robot),.5)}${F('robot.vel','maxWheelVel',S.robot.vel)}${F('robot.acc','maxProfileAccel',S.robot.acc)}${F('robot.dec','minProfileAccel (חיובי)',S.robot.dec)}${F('robot.av','maxAngVel°',S.robot.av,5)}${F('robot.aa','maxAngAccel°',S.robot.aa,5)}${F('robot.track',"trackWidth (אינץ')",S.robot.track,.5)}${F('robot.lat','מקדם תנועה צידית',S.robot.lat,.05)}<div class="w">${L('robot.aim','צריח באוטונומי',{track:'עוקב אחרי ה-CELL הקרוב',fwd:'נשאר קדימה'},S.robot.aim||'track')}</div></div>
 <p class="note">הבחירה משנה גם את הקוד שנוצר. ב"עוקב" הקוד מסובב את הצריח לאורך המסלול, ומחכה שהוא יהיה מכוון לפני כל ירי.</p>
 <p class="note">הערכים כאן כבר מהקוד שלכם. הם משפיעים על הזמנים בסימולציה בלבד. המידות 18 על 18 זמניות גם בקוד שלכם: מדוד כולל פגושים. trackWidth הוא inPerTick × trackWidthTicks, והמקדם הוא inPerTick / lateralInPerTick.</p>
 <h2 style="font-size:17px;margin:18px 0 8px">גיבוי ושיתוף</h2><textarea id="json" aria-label="נתוני הפרויקט">${esc(cur())}</textarea><div class="row" style="margin-top:8px"><button data-a="copyjson">העתק</button><button data-a="import">טען מהטקסט</button><span id="jmsg" class="note"></span></div>`;
@@ -202,7 +206,7 @@ $('kind').addEventListener('change',e=>{ui.kind=e.target.value});
 $('preset').addEventListener('change',e=>{const v=e.target.value,o=S;if(!v)return;const n=v=='new'?base('My Auto','PlannedAuto',{x:62,y:-13,h:0},[TR('traj1',[])]):PRE[v][1]();S={...n,robot:o.robot,est:o.est,alliance:o.alliance,custom:o.custom};if(playing)stop();ui.br='A';pick(0,-1);T=0;commit();all()});
 function setK(k,v){const p=k.split('.'),l=p.pop();let o=S;for(const x of p)o=o[x];
  if(l=='act')setAct(o,v);else if(l=='kind'){const e=pos();o.kind=v;o.x??=grid(e.x);o.y??=grid(e.y);o.h??=deg(e.h);o.t??=deg(e.tan)}else o[l]=v}
-const POS=/^robot\.(l|w|vel|acc|dec|av|aa|track|lat)$/;
+const POS=/^robot\.(l|w|front|vel|acc|dec|av|aa|track|lat)$/;
 document.addEventListener('input',e=>{const x=e.target,k=x.dataset.k;if(!k)return;let v=x.type=='checkbox'?x.checked:x.value;
  if(x.type=='number'){v=x.valueAsNumber;const bad=!isFinite(v)||POS.test(k)&&v<=0||abs(v)>1e5;x.setAttribute('aria-invalid',bad);if(bad)return}
  setK(k,v);draw();if(x.tagName=='SELECT'||x.type=='checkbox')panel()});
@@ -251,7 +255,7 @@ const up=e=>{if(stroke){const st=fit(stroke);stroke=null;if(st.length)insert(...
  else if(drag){drag=null;commit()}};
 $('field').addEventListener('pointerup',up);$('field').addEventListener('pointercancel',()=>{if(stroke){stroke=null;field()}if(drag&&!drag.tap)commit();drag=null});
 
-const start=d=>{const l=load();S=valid(d?.S)?d.S:valid(l)?l:SAMPLE();if(d?.ui)Object.assign(ui,d.ui);if(!FILES[ui.view])ui.view='main';if(d?.files)files=d.files;saved=cur();fix();if(!d&&!l)T=1.2;all()};
+const start=d=>{const l=load();S=sized(valid(d?.S)?d.S:valid(l)?l:SAMPLE());if(d?.ui)Object.assign(ui,d.ui);if(!FILES[ui.view])ui.view='main';if(d?.files)files=d.files;saved=cur();fix();if(!d&&!l)T=1.2;all()};
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,ui,files}));
 hot?.ready?hot.ready(start):start(hot?.data);
 }
