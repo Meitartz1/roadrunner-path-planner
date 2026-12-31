@@ -171,14 +171,15 @@ const custom=(S,a)=>(S.custom||[]).find(c=>c.id==a);
 const actLabel=(S,m)=>ACTS[m.act]?ACTS[m.act][0]+(ACTS[m.act][3]?' '+num(m.p??ACTS[m.act][4]):''):custom(S,m.act)?.name||'?';
 const CELL=[16.35,-12.75];
 // From the team's TurretConstants and ShooterConstants.
-const PIVOT=-48/25.4,TURRET_MAX=165,SHOT_TABLE='27.6:1530, 35.3:1300, 41.2:1300, 58.1:1790',VEL_TOL=50,SPIN_TIMEOUT=4;
+const PIVOT=-48/25.4,TURRET_MAX=180,TURRET_ZERO=180,SHOT_TABLE='27.6:1530, 35.3:1300, 41.2:1300, 58.1:1790',VEL_TOL=50,SPIN_TIMEOUT=4;
 const shotTable=S=>{const f=t=>[...String(t||'').matchAll(/([\d.]+)\s*[:,]\s*([\d.]+)/g)].map(m=>[+m[1],+m[2]]).filter(m=>m[0]>0&&m[1]>0).sort((a,b)=>a[0]-b[0]),t=f(S.est.table);return t.length?t:f(SHOT_TABLE)};
 const shotVel=(S,d)=>{const t=shotTable(S),i=t.findIndex(q=>q[0]>=d);if(i<0)return t.at(-1)[1];if(!i)return t[0][1];const[a,b]=[t[i-1],t[i]];return a[1]+(d-a[0])/(b[0]-a[0])*(b[1]-a[1])};
 // Distance and robot-relative angle from the turret pivot to the nearest CELL. 0 = toward the intake.
 const aim=p=>{const x=p[0]+cos(p[2])*PIVOT,y=p[1]+sin(p[2])*PIVOT,cx=x>=0?CELL[0]:-CELL[0];return{x,y,cx,dist:hypot(cx-x,CELL[1]-y),ang:wrap(atan2(CELL[1]-y,cx-x)-p[2])/D}};
 const tracks=S=>S.robot.aim!='fwd',TURRET_WAIT=2;
-// Same choice as Turret.setTargetDegrees: a target in the dead zone parks the turret at the limit nearer to it now.
-const turretGoal=(p,now)=>{const a=aim(p).ang;return abs(a)<=TURRET_MAX?a:now+TURRET_MAX<TURRET_MAX-now?-TURRET_MAX:TURRET_MAX};
+// The turret's own angle, like HiveAim: its 0 is toward the back, away from the intake. It reaches every direction, but it can't
+// pass the intake side: when the CELL crosses it, the turret goes almost a full turn the other way round. Just past a limit it stays there.
+const turretGoal=(p,now)=>{const a=wrap((aim(p).ang-TURRET_ZERO)*D)/D;return abs(now-a)>180&&360-abs(now-a)<=1.5&&abs(now)>TURRET_MAX-1.5?Math.sign(now)*TURRET_MAX:a};
 const isShot=a=>a=='shoot'||a=='shootRaw';
 // Where each shot happens, and for each prepareShot the shot that follows it. Before a split, path A wins, as in MainAuto.
 function shotPlan(S){const P={};if(!S.trajs.some(t=>[...t.steps,...t.after||[]].some(m=>isShot(m.act)||m.act=='prep')))return P;
@@ -189,10 +190,10 @@ const simulate=(S,view='A')=>run(S,view,shotPlan(S));
 function run(S,view,plan){
  const R=S.robot,out={drive:[],ev:[],draw:[],err:{},info:{},ends:[],starts:[],tt:[],split:{},at:{}};
  let x=S.start.x,y=S.start.y,h=S.start.h*D,T=0,last=h,spun=null,fork=null,br='',drive=out.drive,evs=out.ev,tu={t:0,a:0};
- const rate=+S.est.turret||196,poseIn=(d,t)=>{let q=d[0];for(const e of d)if(e.t0<=t)q=e;else break;return q?q.pose(min(q.dur,t-q.t0)):[x,y,h]};
+ const rate=+S.est.turret||391,poseIn=(d,t)=>{let q=d[0];for(const e of d)if(e.t0<=t)q=e;else break;return q?q.pose(min(q.dur,t-q.t0)):[x,y,h]};
  const slew=(u,p,dt)=>{const g=turretGoal(p,u.a);return{t:u.t+dt,a:u.a+max(-rate*dt,min(rate*dt,g-u.a))}};
  // How long a shot at time t waits for the turret. Infinity = the CELL stays out of reach.
- const turretWait=t=>{if(!tracks(S)||plan.dry)return 0;while(tu.t+.04<=t)tu=slew(tu,poseIn(drive,tu.t),.04);const p=poseIn(drive,t),a=aim(p).ang;if(abs(a)>TURRET_MAX)return Infinity;const w=max(0,abs(a-tu.a)-1.5)/rate;return w>TURRET_WAIT?Infinity:w};
+ const turretWait=t=>{if(!tracks(S)||plan.dry)return 0;while(tu.t+.04<=t)tu=slew(tu,poseIn(drive,tu.t),.04);const p=poseIn(drive,t),a=turretGoal(p,tu.a),w=max(0,abs(a-tu.a)-1.5)/rate;return w>TURRET_WAIT?Infinity:w};
  const fin=()=>{if(br==''||br==view){out.total=T;out.final=[x,y,h]}};
  // spun = shooter target and when it gets there; a change of speed takes its share of the full spin-up time.
  const speed=(v,t)=>{const e=S.est.spin;if(!spun)spun={v,at:t+e};else{const d=abs(v-spun.v);spun={v,at:d>VEL_TOL?max(t,spun.at)+e*d/max(v,spun.v):spun.at}}};
@@ -254,8 +255,9 @@ function run(S,view,plan){
  out.pose=t=>{const d=out.drive;if(!d.length)return[S.start.x,S.start.y,S.start.h*D];let q=d[0];for(const e of d)if(e.t0<=t)q=e;else break;return q.pose(min(q.dur,t-q.t0))};
  if(plan.dry)return out;
  const tl=[0];if(tracks(S))for(let u={t:0,a:0};u.t<out.total;){u=slew(u,out.pose(u.t),.04);tl.push(u.a)}
- out.turret=t=>{const i=min(tl.length-1,max(0,t/.04)),k=Math.floor(i);return tl[k]+(tl[min(k+1,tl.length-1)]-tl[k])*(i-k)};
- out.shots=out.ev.filter(e=>isShot(e.act)).map(e=>{const a=aim(out.pose(e.t0));return{t:e.t0,act:e.act,dist:a.dist,bad:tracks(S)?!!e.skip:abs(a.ang)>8}});
+ // Where the turret points, in degrees from the robot's front.
+ out.turret=t=>{const i=min(tl.length-1,max(0,t/.04)),k=Math.floor(i);return TURRET_ZERO+tl[k]+(tl[min(k+1,tl.length-1)]-tl[k])*(i-k)};
+ out.shots=out.ev.filter(e=>isShot(e.act)).map(e=>{const a=aim(out.pose(e.t0));return{t:e.t0,act:e.act,dist:a.dist,bad:tracks(S)?!!e.skip:abs(wrap((a.ang-TURRET_ZERO)*D))>8*D}});
  return out}
 /*GEN*/
 const RES=new Set('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield robot alliance routine autoTimer startPose auto pathA pathB hardwareMap telemetry gamepad1 gamepad2 time Action Actions Alliance HiveAim hiveAim Autonomous LinearOpMode Robot RobotConstants IntakeConstants PoseStorage IfAction WaitUntilAction Vision Pose2d Vector2d SequentialAction ParallelAction TrajectoryActionBuilder VelConstraint AccelConstraint TranslationalVelConstraint ProfileAccelConstraint Red Blue MainAuto Object String Math Override'.split(' '));
@@ -349,8 +351,8 @@ function weave(S,file,src){
 const M=(kind,x,y,h,t,slow)=>({type:'move',kind,x,y,h,t,v:slow?30:0,a:slow?15:0}),TN=deg=>({type:'tangent',deg}),AC=(act,p)=>p==null?{act}:{act,p},TR=(name,steps,after=[],br='')=>({name,steps,after,par:false,br});
 const LH='splineToLinearHeading',SH='splineToSplineHeading',PARK=(n,br)=>TR(n,[TN(270),M(LH,-44,-60,180,270,1)],[],br);
 const PREP={type:'act',act:'prep',mode:'stop',v:0};
-const base=(title,cls,start,trajs)=>({v:2,start,robot:{w:12.7,l:17.9,front:10.2,vel:50,acc:50,dec:30,av:180,aa:180,track:11.295,lat:1,aim:'track'},est:{spin:1.5,stop:.2,cell:3,turret:196,table:SHOT_TABLE},alliance:'RED',cond:'garden',opts:{cls,title},custom:[],trajs});
-// Every shot is taken 35 degrees off, because the CELL straight behind the robot is outside the turret's range.
+const base=(title,cls,start,trajs)=>({v:2,start,robot:{w:12.7,l:17.9,front:10.2,vel:50,acc:50,dec:50,av:180,aa:180,track:11.295,lat:1,aim:'track',flower:false},est:{spin:1.5,stop:.2,cell:3,turret:391,table:SHOT_TABLE},alliance:'RED',cond:'garden',opts:{cls,title},custom:[],trajs});
+// Every shot is taken 35 degrees off. The turret reaches the CELL from any heading, so this can be changed freely.
 const tips=two=>{const g=two?[59,-62]:[68,-59],fy=two?-60:-62,by=two?-20:-19,fx=two?-58:-59,ex=two?-50:-47,G={x:62,y:-13,h:0};
  return base(two?'Two Tip Turret':'One Tip Turret',two?'PlannedTwoTip':'PlannedOneTip',G,[
  TR('toShoot',[PREP,TN(180),M(LH,55,-13,35,180)],[AC('shoot',3),AC('prep'),AC('collect')]),

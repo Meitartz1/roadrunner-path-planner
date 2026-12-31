@@ -19,7 +19,7 @@ const shift=(x,y,z)=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]);
 const turnZ=a=>{const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1])};
 const turnY=a=>{const c=Math.cos(a),s=Math.sin(a);return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1])};
 const around=(x,y,z,m)=>mul(shift(x,y,z),mul(m,shift(-x,-y,-z)));
-// Returns null where WebGL is missing. draw({x,y,h,turret,ramp}): inches and radians, ramp 0 folded to 1 down.
+// Returns null where WebGL is missing. draw({x,y,h,turret,ramp,flower}): inches and radians, turret 0 to the front, ramp 0 folded to 1 down, flower: is the ramp there.
 function view3d(canvas){
  const gl=canvas.getContext('webgl',{antialias:true});if(!gl)return null;
  const prog=(v,f)=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,'precision highp float;'+f]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}gl.linkProgram(p);return p};
@@ -38,7 +38,7 @@ function view3d(canvas){
   gl.useProgram(flat);gl.bindBuffer(gl.ARRAY_BUFFER,floor.b);attr(flat,'p',3,0,0);gl.uniformMatrix4fv(U(flat,'VP'),false,VP);gl.drawArrays(gl.TRIANGLES,0,6);
   if(!groups)return;gl.useProgram(solid);gl.uniformMatrix4fv(U(solid,'VP'),false,VP);gl.uniform3fv(U(solid,'eye'),eye);
   const body=mul(shift(state.x,state.y,0),turnZ(state.h)),mm=q=>q*CAD.mm/25.4,M=[body,mul(body,around(mm(CAD.y-CAD.turretY),0,0,turnZ(state.turret))),mul(body,around(mm(CAD.y-CAD.rampY),0,mm(CAD.rampZ),turnY(state.ramp*CAD.rampTurn*Math.PI/180)))];
-  groups.forEach((g,i)=>{if(!g.n)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.b);attr(solid,'p',3,36,0);attr(solid,'n',3,36,12);attr(solid,'c',3,36,24);gl.uniformMatrix4fv(U(solid,'M'),false,M[i]);gl.drawArrays(gl.TRIANGLES,0,g.n/9)})}
+  groups.forEach((g,i)=>{if(!g.n||i==2&&!state.flower)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.b);attr(solid,'p',3,36,0);attr(solid,'n',3,36,12);attr(solid,'c',3,36,24);gl.uniformMatrix4fv(U(solid,'M'),false,M[i]);gl.drawArrays(gl.TRIANGLES,0,g.n/9)})}
  const ask=()=>{queued=queued||requestAnimationFrame(paint)};
  // Turn with one finger or the mouse, zoom with two fingers or the wheel.
  const zoom=k=>{cam.d=Math.max(20,Math.min(420,cam.d*k));ask()},down=new Map();
